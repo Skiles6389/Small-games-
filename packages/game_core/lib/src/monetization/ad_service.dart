@@ -50,6 +50,10 @@ class FakeAdService implements AdService {
   /// How long the fake rewarded ad "plays". Use [Duration.zero] in tests.
   final Duration rewardedDuration;
 
+  /// The placement of every rewarded ad that was asked for, in order. Lets
+  /// tests check that an ad was (or was not) shown.
+  final List<String> rewardedShown = [];
+
   @override
   Future<void> initialize() async {}
 
@@ -58,6 +62,7 @@ class FakeAdService implements AdService {
     BuildContext context, {
     required String placement,
   }) async {
+    rewardedShown.add(placement);
     if (rewardedDuration == Duration.zero) return RewardedAdResult.rewarded;
     final result = await showDialog<RewardedAdResult>(
       context: context,

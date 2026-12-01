@@ -23,7 +23,13 @@ class ResultStat {
 /// The summary shown when a game ends: a row of numbers, with an optional
 /// "new best" style badge above and a small note below.
 class ResultsCard extends StatelessWidget {
-  const ResultsCard({super.key, required this.stats, this.badge, this.note});
+  const ResultsCard({
+    super.key,
+    required this.stats,
+    this.badge,
+    this.note,
+    this.footer,
+  });
 
   final List<ResultStat> stats;
 
@@ -32,6 +38,10 @@ class ResultsCard extends StatelessWidget {
 
   /// Small muted line under the numbers, e.g. "Best 3:10".
   final String? note;
+
+  /// Something extra at the bottom of the card, such as a
+  /// `RewardUnlockedBanner`.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +68,13 @@ class ResultsCard extends StatelessWidget {
                 note!,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: colors.textMuted, fontSize: 13),
+              ),
+            ],
+            if (footer != null) ...[
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: footer,
               ),
             ],
           ],

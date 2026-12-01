@@ -5,10 +5,24 @@ import '../feedback/game_feedback.dart';
 import '../feedback/sound_player.dart';
 import '../monetization/ad_service.dart';
 import '../monetization/purchase_service.dart';
+import '../rewards/streak_reward_plan.dart';
+import '../rewards/streak_rewards.dart';
 import '../settings/settings_controller.dart';
 import '../stats/stats_repository.dart';
 import '../storage/key_value_store.dart';
 import '../storage/save_slot.dart';
+import '../theme/calm_theme.dart';
+
+/// What solving a daily puzzle did to the streak, and what it earned.
+@immutable
+class DailyCompletion {
+  const DailyCompletion({required this.streak, this.rewards = const []});
+
+  final StreakUpdate streak;
+
+  /// Rewards unlocked by this solve (usually none).
+  final List<GrantedReward> rewards;
+}
 
 /// Everything a game needs from the outside world, created once at startup.
 ///
@@ -21,10 +35,17 @@ class GameServices {
     required this.purchases,
     HapticsDriver haptics = const SystemHaptics(),
     SoundPlayer sounds = const SilentSoundPlayer(),
+    StreakRewardPlan rewardPlan = StreakRewardPlan.standard,
     this.interstitialEvery = 3,
   }) : settings = SettingsController(store),
        stats = StatsRepository(store, gameId: gameId),
        streak = StreakTracker(store, gameId: gameId) {
+    rewards = StreakRewards(
+      store,
+      gameId: gameId,
+      streak: streak,
+      plan: rewardPlan,
+    );
     feedback = GameFeedback(
       settings: settings,
       haptics: haptics,
@@ -73,6 +94,10 @@ class GameServices {
   final StatsRepository stats;
   final StreakTracker streak;
 
+  /// Streak milestones and what the player earned from them (free hints,
+  /// themes, badges).
+  late final StreakRewards rewards;
+
   /// Vibration and sound effects, each behind its own setting.
   late final GameFeedback feedback;
 
@@ -83,6 +108,28 @@ class GameServices {
   Future<void> initialize() async {
     await ads.initialize();
     await purchases.initialize();
+    // Players who already had a streak before rewards existed get the
+    // milestones they passed.
+    await rewards.catchUp();
+  }
+
+  /// The color theme to show: the player's pick, as long as it is unlocked.
+  CalmThemeOption get theme => rewards.isThemeUnlocked(settings.themeId)
+      ? CalmThemes.byId(settings.themeId)
+      : CalmThemes.standard;
+
+  /// Call when the daily puzzle for [day] is solved. Adds the day to the
+  /// streak (once), spends a streak freeze if one was needed, and hands
+  /// out any reward the new streak length earns.
+  Future<DailyCompletion> completeDaily(DateTime day) async {
+    final update = await streak.recordCompletion(day);
+    if (!update.counted) return DailyCompletion(streak: update);
+    final granted = await rewards.onStreakAdvanced(
+      date: day,
+      from: update.previousStreak,
+      to: update.streak,
+    );
+    return DailyCompletion(streak: update, rewards: granted);
   }
 
   SaveSlot saveSlot(String name) => SaveSlot(store, gameId: gameId, name: name);
@@ -96,6 +143,15 @@ class GameServices {
     if (purchases.adsRemoved) return true;
     final result = await ads.showRewarded(context, placement: placement);
     return result == RewardedAdResult.rewarded;
+  }
+
+  /// Gets the player a hint. Free for players who removed ads; otherwise a
+  /// free hint from the streak rewards is used if there is one, and only
+  /// then is a rewarded ad shown. Returns true if the hint was earned.
+  Future<bool> earnHint(BuildContext context) {
+    if (purchases.adsRemoved) return Future.value(true);
+    if (rewards.hints > 0) return rewards.spendHint();
+    return earnReward(context, placement: 'hint');
   }
 
   /// Call when a game ends; shows an interstitial every [interstitialEvery]
