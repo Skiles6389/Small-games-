@@ -3,7 +3,6 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
-import '../game/sudoku_settings.dart';
 import '../widgets/action_bar.dart';
 import '../widgets/number_pad.dart';
 import '../widgets/sudoku_board.dart';
@@ -20,8 +19,17 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
+class _GameScreenState extends State<GameScreen>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   GameController get _c => widget.controller;
+
+  /// Drives the ripple over the board when the puzzle is solved.
+  late final AnimationController _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+  bool _celebrating = false;
+  bool _celebrationDone = false;
 
   /// True when the player pressed pause (as opposed to the app going to the
   /// background), so we don't auto-resume behind their back.
@@ -43,6 +51,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _c.removeListener(_onChanged);
     _c.dispose();
+    _wave.dispose();
     super.dispose();
   }
 
@@ -56,33 +65,42 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   void _onChanged() {
-    final outcome = _c.outcome;
-    if (outcome != null && !_leaving) {
-      _leaving = true;
-      Future.delayed(const Duration(milliseconds: 650), () {
-        if (!mounted) return;
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder<void>(
-            transitionDuration: const Duration(milliseconds: 450),
-            pageBuilder: (_, _, _) =>
-                WinScreen(outcome: outcome, isDaily: _c.isDaily),
-            transitionsBuilder: (_, a, _, child) => fadeSlide(a, child),
-          ),
-        );
+    if (_c.isSolved && !_celebrating) {
+      _celebrating = true;
+      setState(() {});
+      // People who asked their phone for less motion skip the ripple.
+      final celebration = MediaQuery.disableAnimationsOf(context)
+          ? Future<void>.delayed(const Duration(milliseconds: 300))
+          : _wave.forward().orCancel.catchError((Object _) {});
+      celebration.then((_) {
+        _celebrationDone = true;
+        _showResults();
       });
+    } else if (_celebrationDone) {
+      // The result arrived after the ripple had already finished.
+      _showResults();
     }
   }
 
-  void _haptic() {
-    if (_c.settings.hapticsEnabled) HapticFeedback.selectionClick();
-  }
-
-  void _onDigit(int d) {
-    _haptic();
-    _c.input(d);
+  void _showResults() {
+    final outcome = _c.outcome;
+    if (outcome == null || _leaving || !mounted) return;
+    _leaving = true;
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 450),
+        pageBuilder: (_, _, _) => WinScreen(
+          outcome: outcome,
+          isDaily: _c.isDaily,
+          today: _c.today ?? DateTime.now(),
+        ),
+        transitionsBuilder: (_, a, _, child) => fadeSlide(a, child),
+      ),
+    );
   }
 
   void _togglePause() {
+    if (_c.isSolved || _c.isFailed) return;
     setState(() => _userPaused = !_userPaused);
     _userPaused ? _c.pauseTimer() : _c.resumeTimer();
   }
@@ -107,6 +125,28 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// Out of mistakes: a (fake) rewarded ad buys one more mistake.
+  Future<void> _secondChance() async {
+    final services = GameServices.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    _busy = true;
+    final earned = await services.earnReward(
+      context,
+      placement: 'second_chance',
+    );
+    _busy = false;
+    if (!mounted) return;
+    if (earned) {
+      _c.grantSecondChance();
+    } else {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Watch the whole ad to get a second chance.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _openSettings() async {
     _c.pauseTimer();
     await Navigator.of(context)
@@ -122,7 +162,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final label = key.keyLabel;
     final digit = int.tryParse(label);
     if (digit != null && digit >= 1 && digit <= 9) {
-      _onDigit(digit);
+      _c.input(digit);
       return KeyEventResult.handled;
     }
     final sel = _c.selected ?? 40;
@@ -206,87 +246,164 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             services.settings,
             services.purchases,
           ]),
-          builder: (context, _) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                child: Row(
-                  children: [
-                    if (_c.settings.showMistakes)
-                      Text(
-                        'Mistakes  ${_c.game.mistakes}',
-                        style: TextStyle(color: colors.textMuted),
+          builder: (context, _) {
+            final game = _c.game;
+            final failed = _c.isFailed;
+            // Nothing can be played while paused, failed or celebrating.
+            final playable = !_userPaused && !failed && !_c.isSolved;
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _c.mistakesVisible
+                            ? Text(
+                                game.mistakeLimit > 0
+                                    ? 'Mistakes  ${game.mistakes}/'
+                                          '${game.mistakeLimit + game.secondChances}'
+                                    : 'Mistakes  ${game.mistakes}',
+                                key: const ValueKey('mistakes'),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.fade,
+                                style: TextStyle(
+                                  color: failed
+                                      ? colors.error
+                                      : colors.textMuted,
+                                ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
-                    const Spacer(),
-                    Icon(
-                      Icons.schedule_rounded,
-                      size: 16,
-                      color: colors.textMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      formatDuration(_c.game.elapsedSeconds),
-                      style: TextStyle(
+                      const SizedBox(width: 12),
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 16,
                         color: colors.textMuted,
-                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        formatDuration(game.elapsedSeconds),
+                        style: TextStyle(
+                          color: colors.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: SudokuBoard(
-                              controller: _c,
-                              onCellTap: (i) {
-                                _haptic();
-                                _c.select(i);
-                              },
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: SudokuBoard(
+                                controller: _c,
+                                onCellTap: _c.select,
+                                wave: _celebrating ? _wave : null,
+                              ),
                             ),
-                          ),
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              ignoring: !_userPaused,
-                              child: AnimatedOpacity(
-                                duration: const Duration(milliseconds: 220),
-                                opacity: _userPaused ? 1 : 0,
+                            // Covers the whole board, so a paused game
+                            // can't be studied with the clock stopped.
+                            Positioned.fill(
+                              child: _BoardCover(
+                                visible: _userPaused,
                                 child: _PausedOverlay(onResume: _togglePause),
                               ),
                             ),
-                          ),
-                        ],
+                            Positioned.fill(
+                              child: _BoardCover(
+                                visible: failed,
+                                child: _GameOverOverlay(
+                                  mistakes: game.mistakes,
+                                  needsAd: !services.purchases.adsRemoved,
+                                  onSecondChance: _secondChance,
+                                  onRestart: _c.restart,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              ActionBar(
-                notesMode: _c.notesMode,
-                canUndo: _c.game.canUndo,
-                hintNeedsAd: !services.purchases.adsRemoved,
-                onUndo: _c.undo,
-                onErase: _c.erase,
-                onToggleNotes: _c.toggleNotesMode,
-                onHint: _hint,
-              ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: NumberPad(controller: _c, onDigit: _onDigit),
-              ),
-              const SizedBox(height: 8),
-              const AdBannerSlot(placement: 'game_bottom'),
-            ],
-          ),
+                const SizedBox(height: 16),
+                ActionBar(
+                  enabled: playable,
+                  notesMode: _c.notesMode,
+                  canUndo: game.canUndo,
+                  hintNeedsAd: !services.purchases.adsRemoved,
+                  onUndo: _c.undo,
+                  onErase: _c.erase,
+                  onToggleNotes: _c.toggleNotesMode,
+                  onAutoNotes: _c.autoFillNotes,
+                  onHint: _hint,
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: IgnorePointer(
+                    ignoring: !playable,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      opacity: playable || _c.isSolved ? 1 : 0.35,
+                      child: NumberPad(controller: _c, onDigit: _c.input),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const AdBannerSlot(placement: 'game_bottom'),
+              ],
+            );
+          },
         ),
+      ),
+    );
+  }
+}
+
+/// Fades an opaque panel in over the board. While it is hidden it is not
+/// in the widget tree at all, so it can't be tapped or read out.
+class _BoardCover extends StatelessWidget {
+  const _BoardCover({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      child: visible ? child : const SizedBox.shrink(),
+    );
+  }
+}
+
+class _OverlayPanel extends StatelessWidget {
+  const _OverlayPanel({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CalmColors.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.boxLine, width: 2),
+      ),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
       ),
     );
   }
@@ -299,32 +416,68 @@ class _PausedOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _OverlayPanel(
+      children: [
+        Text(
+          'Paused',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w300),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: 160,
+          child: FilledButton(onPressed: onResume, child: const Text('Resume')),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shown when the mistake limit is used up.
+class _GameOverOverlay extends StatelessWidget {
+  const _GameOverOverlay({
+    required this.mistakes,
+    required this.needsAd,
+    required this.onSecondChance,
+    required this.onRestart,
+  });
+
+  final int mistakes;
+  final bool needsAd;
+  final VoidCallback onSecondChance;
+  final VoidCallback onRestart;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.boxLine, width: 2),
-      ),
-      alignment: Alignment.center,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Paused',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w300),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: 160,
-            child: FilledButton(
-              onPressed: onResume,
-              child: const Text('Resume'),
-            ),
-          ),
-        ],
-      ),
+    return _OverlayPanel(
+      children: [
+        Text(
+          'Out of mistakes',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w300),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'That was mistake number $mistakes. Take a second chance to keep '
+          'going, or start this puzzle again.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.textMuted, height: 1.4),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          key: const ValueKey('second-chance'),
+          onPressed: onSecondChance,
+          child: Text(needsAd ? 'Second chance  ·  AD' : 'Second chance'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          key: const ValueKey('restart-puzzle'),
+          onPressed: onRestart,
+          child: const Text('Restart puzzle'),
+        ),
+      ],
     );
   }
 }
