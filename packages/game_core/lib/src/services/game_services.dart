@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../daily/streak_tracker.dart';
+import '../feedback/game_feedback.dart';
+import '../feedback/sound_player.dart';
 import '../monetization/ad_service.dart';
 import '../monetization/purchase_service.dart';
 import '../settings/settings_controller.dart';
@@ -17,12 +19,21 @@ class GameServices {
     required this.store,
     required this.ads,
     required this.purchases,
+    HapticsDriver haptics = const SystemHaptics(),
+    SoundPlayer sounds = const SilentSoundPlayer(),
     this.interstitialEvery = 3,
   }) : settings = SettingsController(store),
        stats = StatsRepository(store, gameId: gameId),
-       streak = StreakTracker(store, gameId: gameId);
+       streak = StreakTracker(store, gameId: gameId) {
+    feedback = GameFeedback(
+      settings: settings,
+      haptics: haptics,
+      sounds: sounds,
+    );
+  }
 
-  /// Real storage on the device, fake ads and purchases.
+  /// Real storage, vibration and sound on the device, fake ads and
+  /// purchases.
   static Future<GameServices> create({required String gameId}) async {
     final store = await SharedPreferencesStore.create();
     final services = GameServices(
@@ -30,12 +41,15 @@ class GameServices {
       store: store,
       ads: FakeAdService(),
       purchases: FakePurchaseService(store),
+      sounds: AudioplayersSoundPlayer(),
     );
     await services.initialize();
     return services;
   }
 
-  /// Memory-only services with instant fake ads. Meant for tests.
+  /// Memory-only services with instant fake ads. Vibration and sounds are
+  /// only recorded (see [RecordingHaptics] and [RecordingSoundPlayer]).
+  /// Meant for tests.
   factory GameServices.inMemory({
     String gameId = 'test',
     KeyValueStore? store,
@@ -46,6 +60,8 @@ class GameServices {
       store: s,
       ads: FakeAdService(rewardedDuration: Duration.zero),
       purchases: FakePurchaseService(s),
+      haptics: RecordingHaptics(),
+      sounds: RecordingSoundPlayer(),
     );
   }
 
@@ -56,6 +72,9 @@ class GameServices {
   final SettingsController settings;
   final StatsRepository stats;
   final StreakTracker streak;
+
+  /// Vibration and sound effects, each behind its own setting.
+  late final GameFeedback feedback;
 
   /// Show an interstitial after every N finished games.
   final int interstitialEvery;

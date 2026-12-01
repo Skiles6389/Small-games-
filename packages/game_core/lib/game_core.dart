@@ -6,6 +6,8 @@ library;
 
 export 'src/daily/daily_puzzle.dart';
 export 'src/daily/streak_tracker.dart';
+export 'src/feedback/game_feedback.dart';
+export 'src/feedback/sound_player.dart';
 export 'src/monetization/ad_service.dart';
 export 'src/monetization/purchase_service.dart';
 export 'src/random/seeded_random.dart';

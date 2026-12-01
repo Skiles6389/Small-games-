@@ -8,6 +8,7 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
+  audioplayers: ^6.8.1
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
@@ -17,3 +18,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+
+flutter:
+  # Soft sound effects shared by every game. Made by tool/generate_sounds.dart.
+  assets:
+    - assets/sounds/
