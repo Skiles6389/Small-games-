@@ -127,6 +127,8 @@ class _GameScreenState extends State<GameScreen>
 
   /// Out of mistakes: a (fake) rewarded ad buys one more mistake.
   Future<void> _secondChance() async {
+    // A double tap must not open two ads.
+    if (_busy) return;
     final services = GameServices.of(context);
     final messenger = ScaffoldMessenger.of(context);
     _busy = true;

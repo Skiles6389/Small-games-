@@ -31,7 +31,8 @@ class _WinScreenState extends State<WinScreen>
   late final AnimationController _anim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
-  )..forward();
+  );
+  bool _started = false;
 
   @override
   void initState() {
@@ -39,6 +40,19 @@ class _WinScreenState extends State<WinScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) GameServices.of(context).onGameFinished(context);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // People who asked their phone for less motion get the result at once.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _anim.value = 1;
+    } else {
+      _anim.forward();
+    }
   }
 
   @override

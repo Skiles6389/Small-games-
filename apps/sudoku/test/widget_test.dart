@@ -689,6 +689,40 @@ void main() {
       expect(find.textContaining('Continue'), findsNothing);
     });
 
+    testWidgets('with "reduce motion" on, the result shows without the show', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final services = await returningPlayer();
+      final last = await saveAlmostSolved(services);
+      final answer = GameController.peekSavedGame(services)!.solution[last];
+      await tester.pumpWidget(
+        SudokuApp(services: services, clock: () => today),
+      );
+      await tester.tap(find.textContaining('Continue'));
+      await tester.pumpAndSettle();
+
+      await enter(tester, last, answer);
+      // No ripple (that takes over a second): the results screen is
+      // already on its way in.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      expect(find.byType(WinScreen), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Solved!'), findsOneWidget);
+      expect(
+        tester.binding.hasScheduledFrame,
+        isFalse,
+        reason: 'no confetti or entrance animation is running',
+      );
+      expect(find.text('4:05'), findsOneWidget);
+    });
+
     testWidgets('a daily win shows the streak and leads to the calendar', (
       tester,
     ) async {
