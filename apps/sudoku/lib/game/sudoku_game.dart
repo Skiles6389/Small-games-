@@ -15,12 +15,16 @@ class _CellSnapshot {
 ///
 /// Notes are stored as bit masks: bit `d` set means "pencil mark d".
 class SudokuGame {
-  SudokuGame(this.puzzle)
+  SudokuGame(this.puzzle, {this.mistakeLimit = 0})
     : values = List<int>.of(puzzle.givens),
       notes = List<int>.filled(81, 0),
       fixed = [for (final v in puzzle.givens) v != 0];
 
   final SudokuPuzzle puzzle;
+
+  /// How many mistakes end this game (0 = no limit). Chosen when the game
+  /// starts, so changing the setting never ends a game already in progress.
+  final int mistakeLimit;
 
   /// Current digit in every cell (0 = empty).
   final List<int> values;
@@ -35,6 +39,9 @@ class SudokuGame {
   int mistakes = 0;
   int hintsUsed = 0;
 
+  /// Extra mistakes allowed after running out (one per "second chance").
+  int secondChances = 0;
+
   final List<List<_CellSnapshot>> _history = [];
 
   List<int> get solution => puzzle.solution;
@@ -47,6 +54,16 @@ class SudokuGame {
     }
     return true;
   }
+
+  /// True once the mistake limit is used up. No more moves are accepted
+  /// until the player takes a second chance or restarts.
+  bool get isFailed =>
+      mistakeLimit > 0 && !isSolved && mistakes >= mistakeLimit + secondChances;
+
+  /// Mistakes still allowed, or null when there is no limit.
+  int? get mistakesLeft => mistakeLimit == 0
+      ? null
+      : (mistakeLimit + secondChances - mistakes).clamp(0, mistakeLimit);
 
   bool isGiven(int i) => puzzle.givens[i] != 0;
 
@@ -63,6 +80,26 @@ class SudokuGame {
       if (values[i] == digit && solution[i] == digit) n++;
     }
     return n;
+  }
+
+  /// How many cells hold [digit], right or wrong.
+  int placedCount(int digit) => values.where((v) => v == digit).length;
+
+  /// Cells that break the rules on sight: their digit appears again in the
+  /// same row, column or box. (This never looks at the solution.)
+  Set<int> conflicts() {
+    final result = <int>{};
+    for (var i = 0; i < 81; i++) {
+      final v = values[i];
+      if (v == 0) continue;
+      for (final p in SudokuSolver.peers[i]) {
+        if (values[p] == v) {
+          result.add(i);
+          break;
+        }
+      }
+    }
+    return result;
   }
 
   /// Puts [digit] in cell [i]. When [autoRemoveNotes] is on, the same pencil
@@ -92,6 +129,23 @@ class SudokuGame {
     if (fixed[i] || values[i] != 0) return false;
     _history.add([_snapshot(i)]);
     notes[i] ^= 1 << digit;
+    return true;
+  }
+
+  /// Pencils in every digit that is still possible in each empty cell,
+  /// replacing the notes already there. One undo takes it all back.
+  /// Returns false if nothing changed.
+  bool autoFillNotes() {
+    final changes = <_CellSnapshot>[];
+    for (var i = 0; i < 81; i++) {
+      if (values[i] != 0) continue;
+      final candidates = SudokuSolver.candidatesMask(values, i);
+      if (notes[i] == candidates) continue;
+      changes.add(_snapshot(i));
+      notes[i] = candidates;
+    }
+    if (changes.isEmpty) return false;
+    _history.add(changes);
     return true;
   }
 
@@ -138,6 +192,27 @@ class SudokuGame {
     hintsUsed++;
   }
 
+  /// Allows one more mistake after the limit was reached.
+  void grantSecondChance() {
+    if (!isFailed) return;
+    secondChances = mistakes - mistakeLimit + 1;
+  }
+
+  /// Back to the starting numbers: progress, notes, hints, mistakes and the
+  /// clock are all cleared.
+  void restart() {
+    for (var i = 0; i < 81; i++) {
+      values[i] = puzzle.givens[i];
+      notes[i] = 0;
+      fixed[i] = puzzle.givens[i] != 0;
+    }
+    _history.clear();
+    elapsedSeconds = 0;
+    mistakes = 0;
+    hintsUsed = 0;
+    secondChances = 0;
+  }
+
   _CellSnapshot _snapshot(int i) => _CellSnapshot(i, values[i], notes[i]);
 
   // ---- Saving -------------------------------------------------------------
@@ -154,6 +229,8 @@ class SudokuGame {
     'elapsed': elapsedSeconds,
     'mistakes': mistakes,
     'hints': hintsUsed,
+    'limit': mistakeLimit,
+    'chances': secondChances,
   };
 
   /// Restores a saved game. Undo history is not saved. Returns null if the
@@ -161,8 +238,11 @@ class SudokuGame {
   static SudokuGame? fromJson(Map<String, dynamic>? json) {
     if (json == null || json['version'] != 1) return null;
     try {
+      // 'limit' and 'chances' are missing in saves made before mistake
+      // limits existed.
       final game = SudokuGame(
         SudokuPuzzle.fromJson(json['puzzle'] as Map<String, dynamic>),
+        mistakeLimit: (json['limit'] as int?) ?? 0,
       );
       final values = json['values'] as String;
       final notes = (json['notes'] as List).cast<int>();
@@ -180,6 +260,7 @@ class SudokuGame {
       game.elapsedSeconds = json['elapsed'] as int;
       game.mistakes = json['mistakes'] as int;
       game.hintsUsed = json['hints'] as int;
+      game.secondChances = (json['chances'] as int?) ?? 0;
       return game;
     } on Object {
       return null;
