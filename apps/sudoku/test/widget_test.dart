@@ -100,8 +100,25 @@ Future<int> saveAlmostSolved(GameServices services, {DateTime? daily}) async {
   return empties.first;
 }
 
+final today = DateTime(2026, 11, 24, 10);
+
+/// Opens a game made from a fixed seed (through "Continue"), so a test that
+/// depends on what is on the board always sees the same puzzle. "New game"
+/// in the app picks a random one.
+Future<SudokuGame> openSeededGame(
+  WidgetTester tester,
+  GameServices services, {
+  int seed = 11,
+}) async {
+  final c = await GameController.newGame(services, Difficulty.easy, seed: seed);
+  c.dispose();
+  await tester.pumpWidget(SudokuApp(services: services, clock: () => today));
+  await tester.tap(find.textContaining('Continue'));
+  await tester.pumpAndSettle();
+  return GameController.peekSavedGame(services)!;
+}
+
 void main() {
-  final today = DateTime(2026, 11, 24, 10);
   const colors = CalmColors.calm;
 
   testWidgets('home screen shows daily puzzle and new game', (tester) async {
@@ -241,14 +258,19 @@ void main() {
   testWidgets('auto notes fills in pencil marks for free', (tester) async {
     usePhoneScreen(tester);
     final services = await returningPlayer();
-    await tester.pumpWidget(SudokuApp(services: services, clock: () => today));
-    await startGame(tester, 'Easy');
+    await openSeededGame(tester, services);
 
     await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
     await tester.pumpAndSettle();
 
     final game = GameController.peekSavedGame(services)!;
-    final empty = game.values.indexOf(0);
+    // An empty cell whose answer is also pencilled into a neighbour.
+    final empty = [
+      for (var i = 0; i < 81; i++)
+        if (game.values[i] == 0 &&
+            SudokuSolver.peers[i].any((p) => game.hasNote(p, game.solution[i])))
+          i,
+    ].first;
     expect(game.notes[empty], isNot(0));
     expect(game.hintsUsed, 0);
     for (var d = 1; d <= 9; d++) {
@@ -285,12 +307,13 @@ void main() {
   testWidgets('same numbers and conflicts are highlighted', (tester) async {
     usePhoneScreen(tester);
     final services = await returningPlayer();
-    await tester.pumpWidget(SudokuApp(services: services, clock: () => today));
-    await startGame(tester, 'Easy');
-    final game = GameController.peekSavedGame(services)!;
+    final game = await openSeededGame(tester, services);
 
     // Selecting a given lights up every other cell with that digit.
-    final given = game.values.indexWhere((v) => v != 0);
+    final given = [
+      for (var i = 0; i < 81; i++)
+        if (game.values[i] != 0 && game.placedCount(game.values[i]) > 1) i,
+    ].first;
     final digit = game.values[given];
     final twin = game.values.indexWhere((v) => v == digit, given + 1);
     final other = [
@@ -528,11 +551,7 @@ void main() {
       usePhoneScreen(tester);
       final services = await returningPlayer();
       await services.settings.setMistakeLimit(3);
-      await tester.pumpWidget(
-        SudokuApp(services: services, clock: () => today),
-      );
-      await startGame(tester, 'Easy');
-      final game = GameController.peekSavedGame(services)!;
+      final game = await openSeededGame(tester, services);
       final empties = [
         for (var i = 0; i < 81; i++)
           if (game.values[i] == 0) i,
