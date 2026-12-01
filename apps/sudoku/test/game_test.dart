@@ -5,6 +5,8 @@ import 'package:sudoku/engine/sudoku_generator.dart';
 import 'package:sudoku/engine/sudoku_solver.dart';
 import 'package:sudoku/game/game_controller.dart';
 import 'package:sudoku/game/sudoku_game.dart';
+import 'package:sudoku/game/sudoku_settings.dart';
+import 'package:sudoku/widgets/number_pad.dart';
 
 SudokuGame newGame() =>
     SudokuGame(SudokuGenerator.generate(Difficulty.easy, seed: 99));
@@ -120,6 +122,150 @@ void main() {
       expect(SudokuGame.fromJson({'version': 99}), isNull);
       expect(SudokuGame.fromJson({'version': 1, 'puzzle': 'bad'}), isNull);
     });
+
+    test('auto-fill notes pencils in every possible digit', () {
+      final g = newGame();
+      final i = firstEmpty(g);
+      g.toggleNote(i, wrongDigit(g, i));
+
+      expect(g.autoFillNotes(), isTrue);
+      for (var c = 0; c < 81; c++) {
+        if (g.values[c] != 0) {
+          expect(g.notes[c], 0, reason: 'filled cells get no notes');
+          continue;
+        }
+        expect(g.hasNote(c, g.solution[c]), isTrue, reason: 'answer is kept');
+        for (var d = 1; d <= 9; d++) {
+          final blocked = SudokuSolver.peers[c].any((p) => g.values[p] == d);
+          expect(g.hasNote(c, d), !blocked, reason: 'cell $c digit $d');
+        }
+      }
+      expect(g.hintsUsed, 0, reason: 'it is free');
+      expect(g.mistakes, 0);
+      expect(g.autoFillNotes(), isFalse, reason: 'nothing left to change');
+
+      // One undo takes the whole fill back, including the note it replaced.
+      expect(g.undo(), isTrue);
+      expect(g.hasNote(i, wrongDigit(g, i)), isTrue);
+      final other = g.values.indexOf(0, i + 1);
+      expect(g.notes[other], 0);
+    });
+
+    test('smart notes: placing after an auto-fill tidies the peers', () {
+      final g = newGame();
+      g.autoFillNotes();
+      final i = firstEmpty(g);
+      final digit = g.solution[i];
+      final peers = SudokuSolver.peers[i].where((p) => g.hasNote(p, digit));
+      expect(peers, isNotEmpty);
+      final watched = peers.toList();
+
+      g.enterDigit(i, digit);
+      for (final p in watched) {
+        expect(g.hasNote(p, digit), isFalse);
+      }
+
+      // With the option off, the notes are left alone.
+      final plain = newGame()..autoFillNotes();
+      plain.enterDigit(i, digit, autoRemoveNotes: false);
+      for (final p in watched) {
+        expect(plain.hasNote(p, digit), isTrue);
+      }
+    });
+
+    test('conflicts are digits repeated in a row, column or box', () {
+      final g = newGame();
+      expect(g.conflicts(), isEmpty);
+
+      final i = firstEmpty(g);
+      final peer = SudokuSolver.peers[i].firstWhere((p) => g.values[p] != 0);
+      g.enterDigit(i, g.values[peer]);
+      expect(g.conflicts(), containsAll([i, peer]));
+      expect(g.placedCount(g.values[peer]), g.correctCount(g.values[peer]) + 1);
+
+      g.erase(i);
+      expect(g.conflicts(), isEmpty);
+    });
+
+    test('a mistake limit ends the game until a second chance', () {
+      final g = SudokuGame(
+        SudokuGenerator.generate(Difficulty.easy, seed: 99),
+        mistakeLimit: 3,
+      );
+      final cells = [
+        for (var i = 0; i < 81; i++)
+          if (g.values[i] == 0) i,
+      ];
+      expect(g.mistakesLeft, 3);
+      g.enterDigit(cells[0], wrongDigit(g, cells[0]));
+      g.enterDigit(cells[1], wrongDigit(g, cells[1]));
+      expect(g.isFailed, isFalse);
+      expect(g.mistakesLeft, 1);
+      g.enterDigit(cells[2], wrongDigit(g, cells[2]));
+      expect(g.isFailed, isTrue);
+      expect(g.mistakesLeft, 0);
+
+      g.grantSecondChance();
+      expect(g.isFailed, isFalse);
+      expect(g.mistakesLeft, 1);
+      g.grantSecondChance();
+      expect(g.secondChances, 1, reason: 'only counts when out of mistakes');
+
+      final loaded = SudokuGame.fromJson(g.toJson())!;
+      expect(loaded.mistakeLimit, 3);
+      expect(loaded.secondChances, 1);
+      expect(loaded.mistakesLeft, 1);
+
+      g.enterDigit(cells[3], wrongDigit(g, cells[3]));
+      expect(g.isFailed, isTrue);
+      expect(SudokuGame.fromJson(g.toJson())!.isFailed, isTrue);
+    });
+
+    test('without a limit mistakes never end the game', () {
+      final g = newGame();
+      for (final i in [
+        for (var i = 0; i < 81; i++)
+          if (g.values[i] == 0) i,
+      ].take(6)) {
+        g.enterDigit(i, wrongDigit(g, i));
+      }
+      expect(g.mistakes, 6);
+      expect(g.isFailed, isFalse);
+      expect(g.mistakesLeft, isNull);
+    });
+
+    test('restart goes back to the starting numbers', () {
+      final g = SudokuGame(
+        SudokuGenerator.generate(Difficulty.easy, seed: 99),
+        mistakeLimit: 3,
+      );
+      final a = firstEmpty(g);
+      g.enterDigit(a, wrongDigit(g, a));
+      final b = g.values.indexOf(0);
+      g.toggleNote(b, 4);
+      final c = g.values.indexOf(0, b + 1);
+      g.reveal(c);
+      g.elapsedSeconds = 200;
+
+      g.restart();
+      expect(g.values, g.puzzle.givens);
+      expect(g.notes.every((n) => n == 0), isTrue);
+      expect(g.isRevealed(c), isFalse);
+      expect(g.enterDigit(c, g.solution[c]), isTrue, reason: 'unlocked again');
+      expect(g.mistakes, 0);
+      expect(g.hintsUsed, 0);
+      expect(g.elapsedSeconds, 0);
+      expect(g.mistakeLimit, 3, reason: 'same rules as before');
+    });
+
+    test('saves made before mistake limits existed still load', () {
+      final json = newGame().toJson()
+        ..remove('limit')
+        ..remove('chances');
+      final loaded = SudokuGame.fromJson(json)!;
+      expect(loaded.mistakeLimit, 0);
+      expect(loaded.secondChances, 0);
+    });
   });
 
   group('GameController', () {
@@ -132,6 +278,305 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       }
     }
+
+    RecordingHaptics hapticsOf(GameServices services) =>
+        services.feedback.haptics as RecordingHaptics;
+    RecordingSoundPlayer soundsOf(GameServices services) =>
+        services.feedback.sounds as RecordingSoundPlayer;
+    List<int> emptyCells(GameController c) => [
+      for (var i = 0; i < 81; i++)
+        if (c.game.values[i] == 0) i,
+    ];
+
+    /// Enters a wrong digit in the next empty cell.
+    void blunder(GameController c) {
+      final i = c.game.values.indexOf(0);
+      c.select(i);
+      c.input(wrongDigit(c.game, i));
+    }
+
+    test('gives light feedback for moves, mistakes and the win', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      final c = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 4,
+      );
+      c.resumeTimer();
+      final haptics = hapticsOf(services);
+      final cells = emptyCells(c);
+
+      c.select(cells[0]);
+      expect(haptics.played, [FeedbackEvent.select]);
+      c.input(c.game.solution[cells[0]]);
+      expect(haptics.played.last, FeedbackEvent.place);
+
+      c.select(cells[1]);
+      c.input(wrongDigit(c.game, cells[1]));
+      expect(haptics.played.last, FeedbackEvent.error);
+      c.erase();
+      expect(haptics.played.last, FeedbackEvent.select);
+
+      c.toggleNotesMode();
+      c.input(5);
+      expect(haptics.played.last, FeedbackEvent.select);
+      c.toggleNotesMode();
+      expect(soundsOf(services).played, isEmpty, reason: 'sound is off');
+
+      // Fill in the rest by hand; the last digit is the "complete" moment.
+      for (final i in emptyCells(c)) {
+        c.select(i);
+        c.input(c.game.solution[i]);
+      }
+      expect(c.isSolved, isTrue);
+      expect(haptics.played.last, FeedbackEvent.complete);
+      expect(
+        haptics.played.where((e) => e == FeedbackEvent.complete),
+        hasLength(1),
+      );
+      expect(c.lastMoveCell, isNotNull);
+      c.dispose();
+    });
+
+    test('sounds follow the sound setting', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      await services.settings.setSoundEnabled(true);
+      await services.settings.setHapticsEnabled(false);
+      final c = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 4,
+      );
+      c.resumeTimer();
+      final cells = emptyCells(c);
+
+      c.select(cells[0]);
+      c.input(c.game.solution[cells[0]]);
+      c.select(cells[1]);
+      c.input(wrongDigit(c.game, cells[1]));
+      expect(soundsOf(services).played, [GameSounds.place, GameSounds.error]);
+      expect(hapticsOf(services).played, isEmpty);
+
+      await solveWithHints(c);
+      expect(soundsOf(services).played.last, GameSounds.complete);
+      c.dispose();
+    });
+
+    test('hidden mistakes get no error feedback', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      await services.settings.setShowMistakes(false);
+      await services.settings.setHighlightConflicts(false);
+      final c = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 4,
+      );
+      c.resumeTimer();
+      expect(c.mistakesVisible, isFalse);
+      blunder(c);
+      expect(hapticsOf(services).played.last, FeedbackEvent.place);
+
+      // A visible clash still buzzes once conflicts are highlighted.
+      await services.settings.setHighlightConflicts(true);
+      final i = c.game.values.indexOf(0);
+      final peer = SudokuSolver.peers[i].firstWhere(
+        (p) => c.game.values[p] != 0 && c.game.values[p] != c.game.solution[i],
+      );
+      c.select(i);
+      c.input(c.game.values[peer]);
+      expect(hapticsOf(services).played.last, FeedbackEvent.error);
+      c.dispose();
+    });
+
+    test(
+      'number pad counts what is left without giving answers away',
+      () async {
+        final services = GameServices.inMemory(gameId: 'sudoku');
+        final c = await GameController.newGame(
+          services,
+          Difficulty.easy,
+          seed: 4,
+        );
+        c.resumeTimer();
+        final i = c.game.values.indexOf(0);
+        final wrong = wrongDigit(c.game, i);
+        final before = NumberPad.remaining(c, wrong);
+        c.select(i);
+        c.input(wrong);
+
+        expect(
+          NumberPad.remaining(c, wrong),
+          before,
+          reason: 'wrong ones shown',
+        );
+        await services.settings.setShowMistakes(false);
+        expect(
+          NumberPad.remaining(c, wrong),
+          before - 1,
+          reason: 'hidden mistakes count like any other digit',
+        );
+        for (var d = 1; d <= 9; d++) {
+          expect(NumberPad.remaining(c, d), inInclusiveRange(0, 9));
+        }
+        c.dispose();
+      },
+    );
+
+    test('notes mode never overwrites a placed digit', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      final c = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 1,
+      );
+      c.resumeTimer();
+      final i = c.game.values.indexOf(0);
+      c.select(i);
+      c.input(c.game.solution[i]);
+      c.toggleNotesMode();
+      c.input(c.game.solution[i] % 9 + 1);
+      expect(c.game.values[i], c.game.solution[i]);
+      expect(c.game.mistakes, 0);
+      c.dispose();
+    });
+
+    test('auto-fill notes is free and can be undone', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      final c = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 1,
+      );
+      c.autoFillNotes();
+      expect(c.game.notes.every((n) => n == 0), isTrue, reason: 'paused');
+
+      c.resumeTimer();
+      c.autoFillNotes();
+      final i = c.game.values.indexOf(0);
+      expect(c.game.hasNote(i, c.game.solution[i]), isTrue);
+      expect(c.game.hintsUsed, 0);
+      await Future<void>.delayed(Duration.zero);
+      expect(GameController.resume(services)!.game.notes, c.game.notes);
+
+      c.undo();
+      expect(c.game.notes.every((n) => n == 0), isTrue);
+      c.dispose();
+    });
+
+    test('mistake limit: game over, second chance, then restart', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      await services.settings.setMistakeLimit(3);
+      await services.settings.setShowMistakes(false);
+      final c = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 6,
+      );
+      c.resumeTimer();
+      expect(c.game.mistakeLimit, 3);
+      expect(c.mistakesVisible, isTrue, reason: 'a limit always shows them');
+
+      blunder(c);
+      blunder(c);
+      expect(c.isFailed, isFalse);
+      blunder(c);
+      expect(c.isFailed, isTrue);
+      expect(c.isPaused, isTrue, reason: 'the clock stops');
+
+      // Nothing can be played while the game is over.
+      final filled = c.game.values.join();
+      final i = c.game.values.indexOf(0);
+      c.select(i);
+      c.input(c.game.solution[i]);
+      c.autoFillNotes();
+      c.undo();
+      c.resumeTimer();
+      expect(c.game.values.join(), filled);
+      expect(c.isPaused, isTrue);
+
+      // The failed game survives leaving and coming back.
+      await Future<void>.delayed(Duration.zero);
+      final reopened = GameController.resume(services)!;
+      expect(reopened.isFailed, isTrue);
+      reopened.dispose();
+
+      c.grantSecondChance();
+      expect(c.isFailed, isFalse);
+      expect(c.isPaused, isFalse);
+      expect(c.game.mistakesLeft, 1);
+      c.select(i);
+      c.input(c.game.solution[i]);
+      expect(c.game.values[i], c.game.solution[i]);
+
+      blunder(c);
+      expect(c.isFailed, isTrue);
+      c.game.elapsedSeconds = 75;
+      await c.restart();
+      expect(c.isFailed, isFalse);
+      expect(c.isPaused, isFalse);
+      expect(c.game.values, c.game.puzzle.givens);
+      expect(c.game.mistakes, 0);
+      expect(c.game.elapsedSeconds, 0);
+      expect(
+        services.stats.statsFor('easy').played,
+        2,
+        reason: 'a restart is a new attempt',
+      );
+      c.dispose();
+    });
+
+    test('the mistake limit is fixed when a game starts', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      final relaxed = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 6,
+      );
+      relaxed.resumeTimer();
+      await services.settings.setMistakeLimit(3);
+      for (var k = 0; k < 4; k++) {
+        blunder(relaxed);
+      }
+      expect(relaxed.isFailed, isFalse, reason: 'started without a limit');
+      relaxed.dispose();
+
+      final strict = await GameController.daily(services, DateTime(2026, 3, 9));
+      expect(strict.game.mistakeLimit, 3);
+      await services.settings.setMistakeLimit(0);
+      strict.resumeTimer();
+      blunder(strict);
+      blunder(strict);
+      blunder(strict);
+      expect(strict.isFailed, isTrue, reason: 'started with the limit');
+      strict.dispose();
+    });
+
+    test('a later win reports the best time it had to beat', () async {
+      final services = GameServices.inMemory(gameId: 'sudoku');
+      final first = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 2,
+      );
+      first.resumeTimer();
+      first.game.elapsedSeconds = 90;
+      await solveWithHints(first);
+      expect(first.outcome!.isNewBest, isTrue);
+      expect(first.outcome!.previousBestSeconds, isNull);
+      first.dispose();
+
+      final second = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 3,
+      );
+      second.resumeTimer();
+      second.game.elapsedSeconds = 120;
+      await solveWithHints(second);
+      expect(second.outcome!.isNewBest, isFalse);
+      expect(second.outcome!.previousBestSeconds, 90);
+      second.dispose();
+    });
 
     test('new game records stats, auto-saves and resumes', () async {
       final services = GameServices.inMemory(gameId: 'sudoku');
@@ -210,11 +655,22 @@ void main() {
       await first.save();
       first.dispose();
 
+      expect(
+        GameController.peekDailyGame(services, day1)!.values[i],
+        first.game.solution[i],
+      );
+      expect(
+        GameController.peekDailyGame(services, DateTime(2026, 11, 25)),
+        isNull,
+        reason: "yesterday's unfinished puzzle is not today's",
+      );
+
       final again = await GameController.daily(services, day1);
       expect(again.game.values[i], again.game.solution[i]);
       expect(services.stats.statsFor('daily').played, 1);
       await solveWithHints(again);
       expect(again.outcome!.dailyStreak, 1);
+      expect(GameController.peekDailyGame(services, day1), isNull);
       again.dispose();
 
       final day2 = await GameController.daily(services, DateTime(2026, 11, 25));

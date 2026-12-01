@@ -1,7 +1,7 @@
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Undo / Erase / Notes / Hint buttons above the number pad.
+/// Undo / Erase / Notes / Auto notes / Hint buttons above the number pad.
 class ActionBar extends StatelessWidget {
   const ActionBar({
     super.key,
@@ -11,7 +11,9 @@ class ActionBar extends StatelessWidget {
     required this.onUndo,
     required this.onErase,
     required this.onToggleNotes,
+    required this.onAutoNotes,
     required this.onHint,
+    this.enabled = true,
   });
 
   final bool notesMode;
@@ -20,31 +22,38 @@ class ActionBar extends StatelessWidget {
   final VoidCallback onUndo;
   final VoidCallback onErase;
   final VoidCallback onToggleNotes;
+
+  /// Fills in every possible pencil mark (free).
+  final VoidCallback onAutoNotes;
   final VoidCallback onHint;
+
+  /// False while the game is paused or over: every button is dimmed.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
         _ActionButton(
           key: const ValueKey('action-undo'),
           icon: Icons.undo_rounded,
           label: 'Undo',
-          enabled: canUndo,
+          enabled: enabled && canUndo,
           onTap: onUndo,
         ),
         _ActionButton(
           key: const ValueKey('action-erase'),
           icon: Icons.backspace_outlined,
           label: 'Erase',
+          enabled: enabled,
           onTap: onErase,
         ),
         _ActionButton(
           key: const ValueKey('action-notes'),
           icon: Icons.edit_outlined,
           label: 'Notes',
+          enabled: enabled,
           active: notesMode,
           badge: _Badge(
             text: notesMode ? 'ON' : 'OFF',
@@ -54,9 +63,18 @@ class ActionBar extends StatelessWidget {
           onTap: onToggleNotes,
         ),
         _ActionButton(
+          key: const ValueKey('action-auto-notes'),
+          icon: Icons.auto_fix_high_rounded,
+          label: 'Auto notes',
+          tooltip: 'Fill in every possible note (free)',
+          enabled: enabled,
+          onTap: onAutoNotes,
+        ),
+        _ActionButton(
           key: const ValueKey('action-hint'),
           icon: Icons.lightbulb_outline_rounded,
           label: 'Hint',
+          enabled: enabled,
           badge: hintNeedsAd
               ? _Badge(text: 'AD', filled: false, colors: colors)
               : null,
@@ -76,6 +94,7 @@ class _ActionButton extends StatelessWidget {
     this.enabled = true,
     this.active = false,
     this.badge,
+    this.tooltip,
   });
 
   final IconData icon;
@@ -84,18 +103,19 @@ class _ActionButton extends StatelessWidget {
   final bool enabled;
   final bool active;
   final Widget? badge;
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
     final fg = active ? colors.accent : colors.text;
-    return Opacity(
+    final button = Opacity(
       opacity: enabled ? 1 : 0.35,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: enabled ? onTap : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -119,11 +139,23 @@ class _ActionButton extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(label, style: TextStyle(fontSize: 12, color: fg)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(fontSize: 12, color: fg),
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+    return Expanded(
+      child: tooltip == null
+          ? button
+          : Tooltip(message: tooltip!, child: button),
     );
   }
 }

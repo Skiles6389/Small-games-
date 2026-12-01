@@ -17,6 +17,7 @@ class GameOutcome {
     required this.isNewBest,
     required this.mistakes,
     required this.hintsUsed,
+    this.previousBestSeconds,
     this.dailyStreak,
   });
 
@@ -25,6 +26,9 @@ class GameOutcome {
   final bool isNewBest;
   final int mistakes;
   final int hintsUsed;
+
+  /// The best time before this win (null if this was the first win).
+  final int? previousBestSeconds;
 
   /// Set only for daily puzzles.
   final int? dailyStreak;
@@ -49,14 +53,24 @@ class GameController extends ChangeNotifier {
   int? selected;
   bool notesMode = false;
   bool _paused = true;
+  bool _disposed = false;
   Timer? _timer;
   GameOutcome? outcome;
 
+  /// The cell of the winning move, where the celebration wave starts.
+  int? lastMoveCell;
+
   bool get isPaused => _paused;
   bool get isSolved => game.isSolved;
+
+  /// Out of mistakes: waiting for a second chance or a restart.
+  bool get isFailed => game.isFailed;
   bool get isDaily => game.puzzle.isDaily;
   String get statsMode => isDaily ? 'daily' : game.puzzle.difficulty.name;
   SettingsController get settings => _services.settings;
+
+  /// Wrong digits are always shown while a mistake limit is counting them.
+  bool get mistakesVisible => settings.showMistakes || game.mistakeLimit > 0;
 
   // ---- Starting and resuming ----------------------------------------------
 
@@ -69,7 +83,7 @@ class GameController extends ChangeNotifier {
     final s = seed ?? _randomSeed();
     final puzzle = SudokuGenerator.generate(difficulty, seed: s);
     final controller = GameController._(
-      SudokuGame(puzzle),
+      SudokuGame(puzzle, mistakeLimit: services.settings.mistakeLimit),
       services,
       services.saveSlot(_currentSlot),
     );
@@ -90,19 +104,28 @@ class GameController extends ChangeNotifier {
   static SudokuGame? peekSavedGame(GameServices services) =>
       SudokuGame.fromJson(services.saveSlot(_currentSlot).load());
 
+  /// Today's unfinished daily puzzle, if the player already started it.
+  static SudokuGame? peekDailyGame(GameServices services, DateTime today) {
+    final saved = SudokuGame.fromJson(services.saveSlot(_dailySlot).load());
+    if (saved == null || saved.isSolved) return null;
+    return saved.puzzle.dailyKey == DailyPuzzle.dateKey(today) ? saved : null;
+  }
+
   /// Today's daily puzzle, resuming progress made earlier today.
   static Future<GameController> daily(
     GameServices services,
     DateTime today,
   ) async {
     final slot = services.saveSlot(_dailySlot);
-    final key = DailyPuzzle.dateKey(today);
-    final saved = SudokuGame.fromJson(slot.load());
-    if (saved != null && saved.puzzle.dailyKey == key && !saved.isSolved) {
+    final saved = peekDailyGame(services, today);
+    if (saved != null) {
       return GameController._(saved, services, slot, today: today);
     }
     final controller = GameController._(
-      SudokuGame(SudokuGenerator.daily(today)),
+      SudokuGame(
+        SudokuGenerator.daily(today),
+        mistakeLimit: services.settings.mistakeLimit,
+      ),
       services,
       slot,
       today: today,
@@ -118,7 +141,7 @@ class GameController extends ChangeNotifier {
   // ---- Timer --------------------------------------------------------------
 
   void resumeTimer() {
-    if (!_paused || isSolved) return;
+    if (!_paused || _disposed || isSolved || isFailed) return;
     _paused = false;
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
@@ -145,11 +168,13 @@ class GameController extends ChangeNotifier {
   void select(int index) {
     if (_paused) return;
     selected = index;
+    _feedback(FeedbackEvent.select);
     notifyListeners();
   }
 
   void toggleNotesMode() {
     notesMode = !notesMode;
+    _feedback(FeedbackEvent.select);
     notifyListeners();
   }
 
@@ -157,21 +182,55 @@ class GameController extends ChangeNotifier {
   void input(int digit) {
     final i = selected;
     if (i == null || _paused || isSolved) return;
-    final changed = notesMode && game.values[i] == 0
-        ? game.toggleNote(i, digit)
-        : game.enterDigit(i, digit, autoRemoveNotes: settings.autoRemoveNotes);
-    if (changed) _afterMove();
+    if (notesMode) {
+      // Pencil marks only go in empty cells; a filled cell is left alone
+      // rather than being overwritten by surprise.
+      if (game.toggleNote(i, digit)) {
+        _feedback(FeedbackEvent.select);
+        _afterMove();
+      }
+      return;
+    }
+    final mistakesBefore = game.mistakes;
+    if (!game.enterDigit(i, digit, autoRemoveNotes: settings.autoRemoveNotes)) {
+      return;
+    }
+    lastMoveCell = i;
+    final wrong = game.mistakes > mistakesBefore && mistakesVisible;
+    final clash = settings.highlightConflicts && game.conflicts().contains(i);
+    if (game.isSolved) {
+      _feedback(FeedbackEvent.complete);
+    } else {
+      _feedback(wrong || clash ? FeedbackEvent.error : FeedbackEvent.place);
+    }
+    _afterMove();
   }
 
   void erase() {
     final i = selected;
     if (i == null || _paused) return;
-    if (game.erase(i)) _afterMove();
+    if (game.erase(i)) {
+      _feedback(FeedbackEvent.select);
+      _afterMove();
+    }
   }
 
   void undo() {
     if (_paused) return;
-    if (game.undo()) _afterMove();
+    if (game.undo()) {
+      _feedback(FeedbackEvent.select);
+      _afterMove();
+    }
+  }
+
+  /// Fills in every possible pencil mark. Free: no ad, and it does not
+  /// count as a hint.
+  void autoFillNotes() {
+    if (_paused || isSolved) return;
+    if (game.autoFillNotes()) {
+      _feedback(FeedbackEvent.place);
+      _afterMove();
+    }
   }
 
   /// The cell a hint would fill right now.
@@ -179,27 +238,63 @@ class GameController extends ChangeNotifier {
 
   /// Reveals [index]. Call after the player has earned the hint.
   void applyHint(int index) {
-    if (isSolved) return;
+    if (isSolved || isFailed) return;
     game.reveal(index);
     selected = index;
+    lastMoveCell = index;
+    _feedback(game.isSolved ? FeedbackEvent.complete : FeedbackEvent.place);
     _afterMove();
   }
 
-  void _afterMove() {
-    notifyListeners();
-    if (game.isSolved) {
-      unawaited(_finish());
-    } else {
-      unawaited(save());
-    }
+  /// Carries on after running out of mistakes, with one more allowed. Call
+  /// after the player has earned it (rewarded ad).
+  void grantSecondChance() {
+    if (!isFailed) return;
+    game.grantSecondChance();
+    unawaited(save());
+    _paused = true;
+    resumeTimer();
   }
 
-  Future<void> _finish() async {
+  /// Starts the same puzzle again from the beginning.
+  Future<void> restart() async {
+    game.restart();
+    notesMode = false;
+    lastMoveCell = null;
+    _stopTimer();
+    notifyListeners();
+    await _services.stats.recordStart(statsMode);
+    await save();
+    resumeTimer();
+  }
+
+  void _feedback(FeedbackEvent event) => _services.feedback.play(event);
+
+  void _stopTimer() {
     _timer?.cancel();
     _timer = null;
     _paused = true;
+  }
+
+  void _afterMove() {
+    if (game.isSolved) {
+      // Runs up to its first save before returning, so listeners already
+      // see the stopped clock and cleared selection.
+      unawaited(_finish());
+      notifyListeners();
+      return;
+    }
+    // Out of mistakes: stop the clock until the player decides what to do.
+    if (game.isFailed) _stopTimer();
+    notifyListeners();
+    unawaited(save());
+  }
+
+  Future<void> _finish() async {
+    _stopTimer();
     selected = null;
     await _slot.clear();
+    final previousBest = _services.stats.statsFor(statsMode).bestSeconds;
     final isBest = await _services.stats.recordWin(
       statsMode,
       game.elapsedSeconds,
@@ -216,9 +311,10 @@ class GameController extends ChangeNotifier {
       isNewBest: isBest,
       mistakes: game.mistakes,
       hintsUsed: game.hintsUsed,
+      previousBestSeconds: previousBest,
       dailyStreak: streak,
     );
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> save() async {
@@ -228,6 +324,7 @@ class GameController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
     if (!game.isSolved) unawaited(save());
     super.dispose();

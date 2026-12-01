@@ -2,6 +2,7 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/sudoku_settings.dart';
+import 'tutorial.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -29,7 +30,7 @@ class SettingsScreen extends StatelessWidget {
       String title,
       String subtitle,
       bool value,
-      ValueChanged<bool> onChanged,
+      ValueChanged<bool>? onChanged,
     ) => SwitchListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
       title: Text(title),
@@ -46,15 +47,46 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 32),
           children: [
             section('Gameplay'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Mistake limit',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'With a limit, the third mistake ends the game. '
+                    'Starts with your next game.',
+                    style: TextStyle(color: colors.textMuted, fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('Off')),
+                      ButtonSegment(value: 3, label: Text('3 mistakes')),
+                    ],
+                    selected: {settings.mistakeLimit == 0 ? 0 : 3},
+                    onSelectionChanged: (choice) =>
+                        settings.setMistakeLimit(choice.first),
+                  ),
+                ],
+              ),
+            ),
             toggle(
               'Show mistakes',
-              'Wrong numbers turn red',
-              settings.showMistakes,
-              settings.setShowMistakes,
+              settings.mistakeLimit > 0
+                  ? 'Always on with a mistake limit'
+                  : 'Wrong numbers turn red',
+              settings.showMistakes || settings.mistakeLimit > 0,
+              settings.mistakeLimit > 0 ? null : settings.setShowMistakes,
             ),
             toggle(
               'Highlight same numbers',
-              'Shade every cell with the selected number',
+              'Light up every cell with the selected number',
               settings.highlightSameNumbers,
               settings.setHighlightSameNumbers,
             ),
@@ -65,16 +97,52 @@ class SettingsScreen extends StatelessWidget {
               settings.setHighlightRelated,
             ),
             toggle(
-              'Auto-remove notes',
-              'Placing a number clears it from nearby notes',
+              'Highlight conflicts',
+              'Mark numbers that repeat in a row, column or box',
+              settings.highlightConflicts,
+              settings.setHighlightConflicts,
+            ),
+            toggle(
+              'Smart notes',
+              'Placing a number clears it from notes in its row, '
+                  'column and box',
               settings.autoRemoveNotes,
               settings.setAutoRemoveNotes,
             ),
+            section('Feedback'),
             toggle(
               'Vibration',
-              'A light tap when you press a cell or number',
+              'A light tap for moves, mistakes and wins',
               settings.hapticsEnabled,
               settings.setHapticsEnabled,
+            ),
+            toggle(
+              'Sound effects',
+              'Soft sounds for moves, mistakes and wins',
+              settings.soundEnabled,
+              (on) async {
+                await settings.setSoundEnabled(on);
+                // Let the player hear what they just switched on.
+                if (on) services.feedback.play(FeedbackEvent.place);
+              },
+            ),
+            section('Accessibility'),
+            toggle(
+              'Larger text',
+              'Bigger numbers, notes and text',
+              settings.largerText,
+              settings.setLargerText,
+            ),
+            section('Help'),
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              title: const Text('How to play'),
+              subtitle: Text(
+                'A quick tour in four cards',
+                style: TextStyle(color: colors.textMuted),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => openTutorial(context),
             ),
             section('Ads'),
             ListTile(

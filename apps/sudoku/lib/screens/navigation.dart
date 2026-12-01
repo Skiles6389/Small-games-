@@ -38,34 +38,3 @@ Widget fadeSlide(Animation<double> animation, Widget child) {
     ),
   );
 }
-
-const _weekdays = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/// "Tuesday, Nov 24"
-String longDate(DateTime d) =>
-    '${_weekdays[d.weekday - 1]}, ${_months[d.month - 1]} ${d.day}';
-
-/// "Nov 24"
-String shortDate(DateTime d) => '${_months[d.month - 1]} ${d.day}';

@@ -41,24 +41,39 @@ class StatsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Card(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Row(
-                    children: [
-                      _Big(
-                        label: 'Daily streak',
-                        value: '${services.streak.currentStreak(today)}',
-                        accent: true,
-                      ),
-                      _Big(
-                        label: 'Best streak',
-                        value: '${services.streak.bestStreak}',
-                      ),
-                      _Big(
-                        label: 'Dailies won',
-                        value: '${stats.statsFor('daily').won}',
-                      ),
-                    ],
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => DailyStreakScreen(today: today),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Row(
+                      children: [
+                        _Big(
+                          label: 'Daily streak',
+                          value: '${services.streak.currentStreak(today)}',
+                          accent: true,
+                        ),
+                        _Big(
+                          label: 'Best streak',
+                          value: '${services.streak.bestStreak}',
+                        ),
+                        _Big(
+                          label: 'Dailies won',
+                          value: '${stats.statsFor('daily').won}',
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Icons.chevron_right_rounded,
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

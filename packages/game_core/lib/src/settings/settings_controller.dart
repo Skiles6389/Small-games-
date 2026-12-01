@@ -2,15 +2,17 @@ import 'package:flutter/foundation.dart';
 
 import '../storage/key_value_store.dart';
 
-/// On/off settings, saved automatically.
+/// Player settings, saved automatically.
 ///
 /// Settings shared by every game have their own getters below. A game can
-/// add its own switches with [getBool]/[setBool] and its own key names.
+/// add its own switches with [getBool]/[setBool] (or [getInt]/[setInt] for
+/// "pick one of a few" choices) and its own key names.
 class SettingsController extends ChangeNotifier {
   SettingsController(this._store) {
     final data = _store.getJson(_key) ?? const {};
     for (final entry in data.entries) {
-      if (entry.value is bool) _flags[entry.key] = entry.value as bool;
+      final value = entry.value;
+      if (value is bool || value is int) _values[entry.key] = value as Object;
     }
   }
 
@@ -18,22 +20,51 @@ class SettingsController extends ChangeNotifier {
 
   static const hapticsKey = 'haptics';
   static const soundKey = 'sound';
+  static const largerTextKey = 'largerText';
+  static const mistakeLimitKey = 'mistakeLimit';
+  static const tutorialSeenKey = 'tutorialSeen';
 
   final KeyValueStore _store;
-  final Map<String, bool> _flags = {};
+  final Map<String, Object> _values = {};
 
-  bool getBool(String key, {required bool defaultValue}) =>
-      _flags[key] ?? defaultValue;
-
-  Future<void> setBool(String key, bool value) async {
-    _flags[key] = value;
-    notifyListeners();
-    await _store.setJson(_key, Map<String, dynamic>.from(_flags));
+  bool getBool(String key, {required bool defaultValue}) {
+    final value = _values[key];
+    return value is bool ? value : defaultValue;
   }
 
+  Future<void> setBool(String key, bool value) => _set(key, value);
+
+  int getInt(String key, {required int defaultValue}) {
+    final value = _values[key];
+    return value is int ? value : defaultValue;
+  }
+
+  Future<void> setInt(String key, int value) => _set(key, value);
+
+  Future<void> _set(String key, Object value) async {
+    if (_values[key] == value) return;
+    _values[key] = value;
+    notifyListeners();
+    await _store.setJson(_key, Map<String, dynamic>.from(_values));
+  }
+
+  /// Light vibration on taps, mistakes and wins.
   bool get hapticsEnabled => getBool(hapticsKey, defaultValue: true);
   Future<void> setHapticsEnabled(bool value) => setBool(hapticsKey, value);
 
-  bool get soundEnabled => getBool(soundKey, defaultValue: true);
+  /// Soft sound effects. Off until the player asks for them.
+  bool get soundEnabled => getBool(soundKey, defaultValue: false);
   Future<void> setSoundEnabled(bool value) => setBool(soundKey, value);
+
+  /// Accessibility: makes text (and puzzle digits) bigger.
+  bool get largerText => getBool(largerTextKey, defaultValue: false);
+  Future<void> setLargerText(bool value) => setBool(largerTextKey, value);
+
+  /// How many mistakes end a game. 0 means no limit.
+  int get mistakeLimit => getInt(mistakeLimitKey, defaultValue: 0);
+  Future<void> setMistakeLimit(int value) => setInt(mistakeLimitKey, value);
+
+  /// True once the player has been through the "How to play" cards.
+  bool get tutorialSeen => getBool(tutorialSeenKey, defaultValue: false);
+  Future<void> setTutorialSeen(bool value) => setBool(tutorialSeenKey, value);
 }

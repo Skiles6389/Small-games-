@@ -36,6 +36,61 @@ void main() {
       expect(reloaded.currentStreak(DateTime(2026, 5, 5)), 1);
       expect(reloaded.bestStreak, 2);
     });
+
+    test('remembers every finished day for the calendar', () async {
+      final store = MemoryStore();
+      final streak = StreakTracker(store, gameId: 'g');
+      expect(streak.firstCompleted, isNull);
+      expect(streak.totalCompleted, 0);
+
+      for (final day in [28, 29, 30]) {
+        await streak.recordCompletion(DateTime(2026, 4, day, 21));
+      }
+      await streak.recordCompletion(DateTime(2026, 5, 1, 8));
+      await streak.recordCompletion(DateTime(2026, 5, 3, 8));
+
+      expect(streak.completedDaysIn(2026, 4), {28, 29, 30});
+      expect(streak.completedDaysIn(2026, 5), {1, 3});
+      expect(streak.completedDaysIn(2026, 6), isEmpty);
+      expect(streak.totalCompleted, 5);
+      expect(streak.firstCompleted, DateTime.utc(2026, 4, 28));
+      expect(streak.bestStreak, 4, reason: 'Apr 28 - May 1 crosses a month');
+      expect(streak.currentStreak(DateTime(2026, 5, 3)), 1);
+      expect(streak.isCompleted(DateTime(2026, 5, 2)), isFalse);
+
+      final reloaded = StreakTracker(store, gameId: 'g');
+      expect(reloaded.completedDaysIn(2026, 4), {28, 29, 30});
+      expect(reloaded.totalCompleted, 5);
+      expect(reloaded.bestStreak, 4);
+
+      await reloaded.reset();
+      expect(reloaded.totalCompleted, 0);
+      expect(reloaded.bestStreak, 0);
+      expect(StreakTracker(store, gameId: 'g').totalCompleted, 0);
+    });
+
+    test('streaks saved before the calendar existed are kept', () {
+      // The old format: only the last day, the streak length and the best.
+      final store = MemoryStore({
+        'g.streak': '{"last":"2026-05-02","streak":3,"best":8}',
+      });
+      final streak = StreakTracker(store, gameId: 'g');
+      expect(streak.currentStreak(DateTime(2026, 5, 2)), 3);
+      expect(streak.currentStreak(DateTime(2026, 5, 3)), 3);
+      expect(streak.currentStreak(DateTime(2026, 5, 4)), 0);
+      expect(streak.bestStreak, 8);
+      expect(streak.completedDaysIn(2026, 4), {30});
+      expect(streak.completedDaysIn(2026, 5), {1, 2});
+    });
+
+    test('damaged history is ignored instead of crashing', () {
+      final store = MemoryStore({
+        'g.streak': '{"days":["2026-05-02","oops",7,"2026-5-3"],"best":1}',
+      });
+      final streak = StreakTracker(store, gameId: 'g');
+      expect(streak.completedDaysIn(2026, 5), {2, 3});
+      expect(streak.bestStreak, 2);
+    });
   });
 
   group('StatsRepository', () {
@@ -77,6 +132,55 @@ void main() {
       final reloaded = SettingsController(store);
       expect(reloaded.hapticsEnabled, isFalse);
       expect(reloaded.getBool('custom', defaultValue: false), isTrue);
+    });
+
+    test('shared defaults: vibration on, sound off, normal text', () {
+      final settings = SettingsController(MemoryStore());
+      expect(settings.hapticsEnabled, isTrue);
+      expect(settings.soundEnabled, isFalse);
+      expect(settings.largerText, isFalse);
+      expect(settings.mistakeLimit, 0);
+      expect(settings.tutorialSeen, isFalse);
+    });
+
+    test('persists choices (numbers) next to switches', () async {
+      final store = MemoryStore();
+      final settings = SettingsController(store);
+      var notified = 0;
+      settings.addListener(() => notified++);
+
+      await settings.setMistakeLimit(3);
+      await settings.setMistakeLimit(3);
+      await settings.setSoundEnabled(true);
+      await settings.setLargerText(true);
+      await settings.setTutorialSeen(true);
+      expect(notified, 4, reason: 'setting the same value again is a no-op');
+
+      final reloaded = SettingsController(store);
+      expect(reloaded.mistakeLimit, 3);
+      expect(reloaded.soundEnabled, isTrue);
+      expect(reloaded.largerText, isTrue);
+      expect(reloaded.tutorialSeen, isTrue);
+      expect(reloaded.getInt('missing', defaultValue: 7), 7);
+      // A switch read as a number (or the reverse) falls back to the default.
+      expect(reloaded.getInt(SettingsController.soundKey, defaultValue: 5), 5);
+      expect(
+        reloaded.getBool(
+          SettingsController.mistakeLimitKey,
+          defaultValue: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('unreadable saved values are ignored', () {
+      final store = MemoryStore({
+        'settings': '{"haptics":"yes","sound":true,"mistakeLimit":3.5}',
+      });
+      final settings = SettingsController(store);
+      expect(settings.hapticsEnabled, isTrue);
+      expect(settings.soundEnabled, isTrue);
+      expect(settings.mistakeLimit, 0);
     });
   });
 

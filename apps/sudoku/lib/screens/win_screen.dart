@@ -6,11 +6,21 @@ import 'package:material_ui/material_ui.dart';
 import '../game/game_controller.dart';
 import 'navigation.dart';
 
+/// The celebration after a solved puzzle: a check mark, drifting confetti
+/// and a card with the result.
 class WinScreen extends StatefulWidget {
-  const WinScreen({super.key, required this.outcome, required this.isDaily});
+  const WinScreen({
+    super.key,
+    required this.outcome,
+    required this.isDaily,
+    required this.today,
+  });
 
   final GameOutcome outcome;
   final bool isDaily;
+
+  /// The date the game was played on (opens the right calendar month).
+  final DateTime today;
 
   @override
   State<WinScreen> createState() => _WinScreenState();
@@ -21,7 +31,8 @@ class _WinScreenState extends State<WinScreen>
   late final AnimationController _anim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
-  )..forward();
+  );
+  bool _started = false;
 
   @override
   void initState() {
@@ -29,6 +40,19 @@ class _WinScreenState extends State<WinScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) GameServices.of(context).onGameFinished(context);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    // People who asked their phone for less motion get the result at once.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _anim.value = 1;
+    } else {
+      _anim.forward();
+    }
   }
 
   @override
@@ -70,83 +94,111 @@ class _WinScreenState extends State<WinScreen>
                   : '${o.difficulty.label} puzzle',
               style: TextStyle(color: colors.textMuted),
             ),
-            if (o.isNewBest) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 5,
+            const SizedBox(height: 24),
+            ResultsCard(
+              badge: o.isNewBest ? 'New best time' : null,
+              note: !o.isNewBest && o.previousBestSeconds != null
+                  ? 'Your best: ${formatDuration(o.previousBestSeconds!)}'
+                  : null,
+              stats: [
+                ResultStat(
+                  label: 'Time',
+                  value: formatDuration(o.seconds),
+                  highlight: o.isNewBest,
                 ),
-                decoration: BoxDecoration(
-                  color: colors.accent.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'New best time',
-                  style: TextStyle(
-                    color: colors.accent,
-                    fontWeight: FontWeight.w600,
+                ResultStat(label: 'Mistakes', value: '${o.mistakes}'),
+                ResultStat(label: 'Hints', value: '${o.hintsUsed}'),
+                if (o.dailyStreak != null)
+                  ResultStat(
+                    label: 'Day streak',
+                    value: '${o.dailyStreak}',
+                    highlight: true,
                   ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 28),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                child: Row(
-                  children: [
-                    _Stat(label: 'Time', value: formatDuration(o.seconds)),
-                    _Stat(label: 'Mistakes', value: '${o.mistakes}'),
-                    _Stat(label: 'Hints', value: '${o.hintsUsed}'),
-                    if (o.dailyStreak != null)
-                      _Stat(label: 'Streak', value: '${o.dailyStreak}'),
-                  ],
-                ),
-              ),
+              ],
             ),
           ],
         ),
       ),
     );
 
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final buttons = FadeTransition(
+      opacity: _interval(0.6, 1),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            onPressed: () => openGame(
+              context,
+              GameController.newGame(services, o.difficulty),
+              replace: true,
+            ),
+            child: Text('New ${o.difficulty.label} game'),
+          ),
+          const SizedBox(height: 12),
+          Row(
             children: [
-              const Spacer(flex: 3),
-              Center(child: _Badge(animation: _anim)),
-              const SizedBox(height: 32),
-              details,
-              const Spacer(flex: 3),
-              FadeTransition(
-                opacity: _interval(0.6, 1),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton(
-                      onPressed: () => openGame(
-                        context,
-                        GameController.newGame(services, o.difficulty),
-                        replace: true,
+              if (widget.isDaily) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DailyStreakScreen(today: widget.today),
                       ),
-                      child: Text('New ${o.difficulty.label} game'),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Home'),
-                    ),
-                  ],
+                    child: const Text('Streak calendar'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Home'),
                 ),
               ),
-              const Spacer(),
             ],
           ),
-        ),
+        ],
+      ),
+    );
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              // Scrolls instead of overflowing on short screens or with
+              // larger text.
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Spacer(flex: 3),
+                          Center(child: _Badge(animation: _anim)),
+                          const SizedBox(height: 24),
+                          details,
+                          const Spacer(flex: 3),
+                          const SizedBox(height: 24),
+                          buttons,
+                          const Spacer(),
+                          const SizedBox(height: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(child: CalmConfetti()),
+        ],
       ),
     );
   }
@@ -226,28 +278,4 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) => old.t != t || old.color != color;
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CalmColors.of(context);
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 4),
-          Text(label, style: TextStyle(color: colors.textMuted, fontSize: 12)),
-        ],
-      ),
-    );
-  }
 }

@@ -36,6 +36,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       backgroundColor: CalmColors.of(context).surface,
       showDragHandle: true,
+      // As tall as its content needs (larger text makes it taller).
+      isScrollControlled: true,
       builder: (_) => const _DifficultySheet(),
     );
     if (difficulty == null || !mounted) return;
@@ -66,6 +68,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openStreak() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DailyStreakScreen(today: widget.clock()),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final services = GameServices.of(context);
@@ -73,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     final saved = GameController.peekSavedGame(services);
     final today = widget.clock();
+    final dailyInProgress = GameController.peekDailyGame(services, today);
 
     return Scaffold(
       body: SafeArea(
@@ -82,7 +93,6 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
                     tooltip: 'Statistics',
@@ -93,6 +103,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: 'Daily streak',
+                    icon: const Icon(Icons.calendar_month_rounded),
+                    onPressed: _openStreak,
+                  ),
+                  const Spacer(),
                   IconButton(
                     tooltip: 'Settings',
                     icon: const Icon(Icons.tune_rounded),
@@ -127,17 +143,25 @@ class _HomeScreenState extends State<HomeScreen> {
               const Spacer(flex: 2),
               ListenableBuilder(
                 listenable: services.streak,
-                builder: (context, _) => _DailyCard(
-                  date: today,
-                  streak: services.streak.currentStreak(today),
-                  completed: services.streak.isCompleted(today),
-                  onTap: () => _run(
-                    () => openGame(
-                      context,
-                      GameController.daily(services, today),
-                    ),
-                  ),
-                ),
+                builder: (context, _) {
+                  final completed = services.streak.isCompleted(today);
+                  return _DailyCard(
+                    date: today,
+                    streak: services.streak.currentStreak(today),
+                    completed: completed,
+                    inProgressSeconds: dailyInProgress?.elapsedSeconds,
+                    // A solved daily puzzle is not replayed; show the
+                    // calendar it was added to instead.
+                    onTap: completed
+                        ? _openStreak
+                        : () => _run(
+                            () => openGame(
+                              context,
+                              GameController.daily(services, today),
+                            ),
+                          ),
+                  );
+                },
               ),
               const SizedBox(height: 16),
               if (saved != null) ...[
@@ -207,12 +231,16 @@ class _DailyCard extends StatelessWidget {
     required this.streak,
     required this.completed,
     required this.onTap,
+    this.inProgressSeconds,
   });
 
   final DateTime date;
   final int streak;
   final bool completed;
   final VoidCallback onTap;
+
+  /// Time already spent on today's unfinished puzzle, if it was started.
+  final int? inProgressSeconds;
 
   @override
   Widget build(BuildContext context) {
@@ -253,6 +281,8 @@ class _DailyCard extends StatelessWidget {
                     Text(
                       completed
                           ? 'Solved today · come back tomorrow'
+                          : inProgressSeconds != null
+                          ? 'In progress · ${formatDuration(inProgressSeconds!)}'
                           : longDate(date),
                       style: TextStyle(color: colors.textMuted, fontSize: 13),
                     ),
@@ -297,7 +327,7 @@ class _DifficultySheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
