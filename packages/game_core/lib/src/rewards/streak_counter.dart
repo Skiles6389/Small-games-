@@ -40,7 +40,8 @@ class StreakFlame extends StatelessWidget {
         children: [
           if (ring > 0 && ring < 1)
             Transform.scale(
-              scale: 1 + 0.55 * Curves.easeOut.transform(ring),
+              // Stays small enough to fit inside a card's padding.
+              scale: 1 + 0.26 * Curves.easeOut.transform(ring),
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
