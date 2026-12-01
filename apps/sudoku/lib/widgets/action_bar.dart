@@ -8,6 +8,7 @@ class ActionBar extends StatelessWidget {
     required this.notesMode,
     required this.canUndo,
     required this.hintNeedsAd,
+    this.freeHints = 0,
     required this.onUndo,
     required this.onErase,
     required this.onToggleNotes,
@@ -19,6 +20,9 @@ class ActionBar extends StatelessWidget {
   final bool notesMode;
   final bool canUndo;
   final bool hintNeedsAd;
+
+  /// Free hints earned from the daily streak. They are used before an ad.
+  final int freeHints;
   final VoidCallback onUndo;
   final VoidCallback onErase;
   final VoidCallback onToggleNotes;
@@ -75,9 +79,11 @@ class ActionBar extends StatelessWidget {
           icon: Icons.lightbulb_outline_rounded,
           label: 'Hint',
           enabled: enabled,
-          badge: hintNeedsAd
-              ? _Badge(text: 'AD', filled: false, colors: colors)
-              : null,
+          badge: !hintNeedsAd
+              ? null
+              : freeHints > 0
+              ? _Badge(text: '$freeHints FREE', filled: true, colors: colors)
+              : _Badge(text: 'AD', filled: false, colors: colors),
           onTap: onHint,
         ),
       ],

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/home_screen.dart';
 import 'screens/tutorial.dart';
 
-class SudokuApp extends StatelessWidget {
+class SudokuApp extends StatefulWidget {
   const SudokuApp({super.key, required this.services, this.clock});
 
   final GameServices services;
@@ -13,26 +13,57 @@ class SudokuApp extends StatelessWidget {
   final DateTime Function()? clock;
 
   @override
+  State<SudokuApp> createState() => _SudokuAppState();
+}
+
+class _SudokuAppState extends State<SudokuApp> {
+  GameServices get _services => widget.services;
+
+  /// The color theme in use. Only a change of theme rebuilds the app.
+  late CalmThemeOption _theme = _services.theme;
+
+  Listenable get _themeSources =>
+      Listenable.merge([_services.settings, _services.rewards]);
+
+  @override
+  void initState() {
+    super.initState();
+    _themeSources.addListener(_onThemeMaybeChanged);
+  }
+
+  @override
+  void dispose() {
+    _themeSources.removeListener(_onThemeMaybeChanged);
+    super.dispose();
+  }
+
+  void _onThemeMaybeChanged() {
+    final theme = _services.theme;
+    if (theme.id != _theme.id) setState(() => _theme = theme);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = CalmTheme.build(_theme.colors);
     return GameServicesScope(
-      services: services,
+      services: _services,
       child: MaterialApp(
         title: 'Sudoku',
         debugShowCheckedModeBanner: false,
-        theme: CalmTheme.build(),
-        darkTheme: CalmTheme.build(),
+        theme: theme,
+        darkTheme: theme,
         themeMode: ThemeMode.dark,
         builder: (context, child) => ColoredBox(
-          color: CalmColors.calm.background,
+          color: CalmColors.of(context).background,
           // On tablets and desktop browsers, keep a phone-like column.
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
-              child: CalmTextScale(settings: services.settings, child: child!),
+              child: CalmTextScale(settings: _services.settings, child: child!),
             ),
           ),
         ),
-        home: _FirstScreen(clock: clock ?? DateTime.now),
+        home: _FirstScreen(clock: widget.clock ?? DateTime.now),
       ),
     );
   }

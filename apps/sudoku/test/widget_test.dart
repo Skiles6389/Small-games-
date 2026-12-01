@@ -30,6 +30,9 @@ Future<void> closeApp(WidgetTester tester) async {
 }
 
 Future<void> startGame(WidgetTester tester, String difficulty) async {
+  // On small screens the home screen scrolls.
+  await tester.ensureVisible(find.text('New game'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('New game'));
   await tester.pumpAndSettle();
   await tester.tap(find.text(difficulty));
@@ -680,7 +683,8 @@ void main() {
       expect(find.text('Mistakes'), findsOneWidget);
       expect(find.text('Hints'), findsOneWidget);
       expect(find.text('Day streak'), findsNothing);
-      expect(find.text('Streak calendar'), findsNothing);
+      expect(find.text('Streak rewards'), findsNothing);
+      expect(find.text('Reward unlocked!'), findsNothing);
       expect(services.stats.statsFor('easy').won, 1);
 
       await tester.tap(find.text('Home'));
@@ -755,13 +759,21 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Streak calendar'));
+      // Day 3 of a streak earns the first reward.
+      expect(find.text('Reward unlocked!'), findsOneWidget);
+
+      await tester.tap(find.text('Streak rewards'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next: Forest theme'), findsOneWidget);
+      await tester.tap(find.byTooltip('Streak calendar'));
       await tester.pumpAndSettle();
       expect(find.text('November 2026'), findsOneWidget);
       expect(find.bySemanticsLabel('24, solved, today'), findsOneWidget);
       expect(find.bySemanticsLabel('23, solved'), findsOneWidget);
       expect(find.bySemanticsLabel('21'), findsOneWidget);
 
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Solved today · come back tomorrow'), findsOneWidget);
@@ -950,13 +962,24 @@ void main() {
         await tester.tap(find.text('Start playing'));
         await tester.pumpAndSettle();
 
-        // Home, calendar, settings.
+        // Home, calendar, streak rewards, settings (with the theme picker).
         await tester.tap(find.byTooltip('Daily streak'));
         await tester.pumpAndSettle();
         await tester.pageBack();
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byType(StreakCounter));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(StreakCounter));
+        await tester.pumpAndSettle();
+        expect(find.text('Streak rewards'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('HOW STREAKS WORK'), 300);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
+        expect(find.byType(ThemePicker), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
 
@@ -998,6 +1021,17 @@ void main() {
                   mistakes: 12,
                   hintsUsed: 10,
                   dailyStreak: 120,
+                  streakFreezeUsed: true,
+                  rewards: [
+                    GrantedReward(day: 30, reward: StreakReward.theme('ember')),
+                    GrantedReward(
+                      day: 30,
+                      reward: StreakReward.badge(
+                        'streak30',
+                        name: 'Steady flame',
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1005,6 +1039,11 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('New best time'), findsOneWidget);
+        expect(find.text('Reward unlocked!'), findsOneWidget);
+        expect(
+          find.textContaining('A streak freeze covered the day you missed.'),
+          findsOneWidget,
+        );
       });
     }
   });
