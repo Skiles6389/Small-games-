@@ -6,14 +6,15 @@ import '../util/format.dart';
 import 'daily_puzzle.dart';
 import 'streak_tracker.dart';
 
-/// One month as a grid of days, Monday first. Finished days are filled in
-/// and today gets a ring.
+/// One month as a grid of days, Monday first. Finished days are filled in,
+/// days covered by a streak freeze get a snowflake, and today gets a ring.
 class MonthCalendar extends StatelessWidget {
   const MonthCalendar({
     super.key,
     required this.year,
     required this.month,
     required this.completedDays,
+    this.frozenDays = const {},
     this.today,
   });
 
@@ -22,6 +23,9 @@ class MonthCalendar extends StatelessWidget {
 
   /// Days of the month (1-31) to mark as finished.
   final Set<int> completedDays;
+
+  /// Missed days that a streak freeze covered.
+  final Set<int> frozenDays;
 
   /// Marks today and greys out the days after it.
   final DateTime? today;
@@ -80,6 +84,7 @@ class MonthCalendar extends StatelessWidget {
       key: ValueKey('calendar-day-$day'),
       day: day,
       completed: completedDays.contains(day),
+      frozen: frozenDays.contains(day),
       isToday: todayDate != null && date == todayDate,
       isFuture: todayDate != null && date.isAfter(todayDate),
     );
@@ -91,12 +96,14 @@ class _DayCell extends StatelessWidget {
     super.key,
     required this.day,
     required this.completed,
+    required this.frozen,
     required this.isToday,
     required this.isFuture,
   });
 
   final int day;
   final bool completed;
+  final bool frozen;
   final bool isToday;
   final bool isFuture;
 
@@ -117,6 +124,7 @@ class _DayCell extends StatelessWidget {
       label:
           '$day'
           '${completed ? ', solved' : ''}'
+          '${frozen ? ', streak freeze used' : ''}'
           '${isToday ? ', today' : ''}',
       excludeSemantics: true,
       child: AspectRatio(
@@ -132,6 +140,8 @@ class _DayCell extends StatelessWidget {
                       color: completed ? colors.text : colors.accent,
                       width: 2,
                     )
+                  : frozen
+                  ? Border.all(color: colors.boxLine, width: 1.5)
                   : null,
             ),
             child: Center(
@@ -139,16 +149,22 @@ class _DayCell extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
-                  child: Text(
-                    '$day',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: completed || isToday
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      color: textColor,
-                    ),
-                  ),
+                  child: frozen
+                      ? Icon(
+                          Icons.ac_unit_rounded,
+                          size: 16,
+                          color: colors.text.withValues(alpha: 0.8),
+                        )
+                      : Text(
+                          '$day',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: completed || isToday
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: textColor,
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -266,6 +282,7 @@ class _DailyStreakScreenState extends State<DailyStreakScreen> {
                         year: _year,
                         month: _month,
                         completedDays: streak.completedDaysIn(_year, _month),
+                        frozenDays: streak.frozenDaysIn(_year, _month),
                         today: today,
                       ),
                     ],
@@ -283,6 +300,16 @@ class _DailyStreakScreenState extends State<DailyStreakScreen> {
                   _LegendDot(color: colors.accent, filled: false),
                   const SizedBox(width: 6),
                   Text('Today', style: TextStyle(color: colors.textMuted)),
+                  if (streak.freezesUsed > 0) ...[
+                    const SizedBox(width: 20),
+                    Icon(
+                      Icons.ac_unit_rounded,
+                      size: 15,
+                      color: colors.text.withValues(alpha: 0.8),
+                    ),
+                    const SizedBox(width: 6),
+                    Text('Freeze', style: TextStyle(color: colors.textMuted)),
+                  ],
                 ],
               ),
               const SizedBox(height: 16),
