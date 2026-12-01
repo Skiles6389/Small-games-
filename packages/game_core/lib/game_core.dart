@@ -5,6 +5,7 @@
 library;
 
 export 'src/daily/daily_puzzle.dart';
+export 'src/daily/streak_calendar.dart';
 export 'src/daily/streak_tracker.dart';
 export 'src/feedback/game_feedback.dart';
 export 'src/feedback/sound_player.dart';
@@ -18,3 +19,7 @@ export 'src/storage/key_value_store.dart';
 export 'src/storage/save_slot.dart';
 export 'src/theme/calm_theme.dart';
 export 'src/util/format.dart';
+export 'src/widgets/calm_confetti.dart';
+export 'src/widgets/how_to_play.dart';
+export 'src/widgets/results_card.dart';
+export 'src/widgets/text_scale.dart';
