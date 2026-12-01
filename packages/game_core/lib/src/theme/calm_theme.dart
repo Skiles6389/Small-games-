@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The "calm dark mode" palette shared by every game.
@@ -57,6 +58,45 @@ class CalmColors extends ThemeExtension<CalmColors> {
     error: Color(0xFFE8918C),
   );
 
+  /// Deep green with a soft leaf accent.
+  static const forest = CalmColors(
+    background: Color(0xFF0F1A16),
+    surface: Color(0xFF15251F),
+    surfaceHigh: Color(0xFF1E362D),
+    gridLine: Color(0xFF2A4539),
+    boxLine: Color(0xFF547D69),
+    text: Color(0xFFEAE9E0),
+    textMuted: Color(0xFF93A99C),
+    accent: Color(0xFFB5D99C),
+    error: Color(0xFFE8958C),
+  );
+
+  /// Evening plum with a lavender accent.
+  static const dusk = CalmColors(
+    background: Color(0xFF191325),
+    surface: Color(0xFF221A33),
+    surfaceHigh: Color(0xFF2F2545),
+    gridLine: Color(0xFF3D3158),
+    boxLine: Color(0xFF705E99),
+    text: Color(0xFFEDE8F0),
+    textMuted: Color(0xFFA79CB8),
+    accent: Color(0xFFC8B0F0),
+    error: Color(0xFFF0958F),
+  );
+
+  /// Warm charcoal with an amber glow.
+  static const ember = CalmColors(
+    background: Color(0xFF1B1513),
+    surface: Color(0xFF261D1A),
+    surfaceHigh: Color(0xFF362A25),
+    gridLine: Color(0xFF483831),
+    boxLine: Color(0xFF846656),
+    text: Color(0xFFF1E9E0),
+    textMuted: Color(0xFFB3A295),
+    accent: Color(0xFFEBBE78),
+    error: Color(0xFFF28B9B),
+  );
+
   static CalmColors of(BuildContext context) =>
       Theme.of(context).extension<CalmColors>() ?? calm;
 
@@ -83,6 +123,25 @@ class CalmColors extends ThemeExtension<CalmColors> {
     error: error ?? this.error,
   );
 
+  List<Color> get _all => [
+    background,
+    surface,
+    surfaceHigh,
+    gridLine,
+    boxLine,
+    text,
+    textMuted,
+    accent,
+    error,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is CalmColors && listEquals(other._all, _all);
+
+  @override
+  int get hashCode => Object.hashAll(_all);
+
   @override
   CalmColors lerp(CalmColors? other, double t) {
     if (other == null) return this;
@@ -98,6 +157,59 @@ class CalmColors extends ThemeExtension<CalmColors> {
       error: Color.lerp(error, other.error, t)!,
     );
   }
+}
+
+/// One look a player can pick: a name plus its colors.
+@immutable
+class CalmThemeOption {
+  const CalmThemeOption({
+    required this.id,
+    required this.name,
+    required this.colors,
+  });
+
+  /// Saved in settings and named by rewards, so it must never change.
+  final String id;
+  final String name;
+  final CalmColors colors;
+}
+
+/// Every look the games offer. All of them are calm and dark.
+///
+/// Which ones a player may use is decided elsewhere (the streak rewards
+/// unlock them); this is only the list.
+class CalmThemes {
+  const CalmThemes._();
+
+  static const midnight = CalmThemeOption(
+    id: 'midnight',
+    name: 'Midnight',
+    colors: CalmColors.calm,
+  );
+  static const forest = CalmThemeOption(
+    id: 'forest',
+    name: 'Forest',
+    colors: CalmColors.forest,
+  );
+  static const dusk = CalmThemeOption(
+    id: 'dusk',
+    name: 'Dusk',
+    colors: CalmColors.dusk,
+  );
+  static const ember = CalmThemeOption(
+    id: 'ember',
+    name: 'Ember',
+    colors: CalmColors.ember,
+  );
+
+  /// The look everyone starts with.
+  static const standard = midnight;
+
+  static const all = [midnight, forest, dusk, ember];
+
+  /// The theme with [id], or the standard one if the id is unknown.
+  static CalmThemeOption byId(String? id) =>
+      all.firstWhere((t) => t.id == id, orElse: () => standard);
 }
 
 /// Builds the app-wide [ThemeData] from [CalmColors].

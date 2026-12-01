@@ -38,11 +38,12 @@ Small-games-/
 ├── pubspec.yaml              ← lists every package in the repo (a "pub workspace")
 ├── packages/
 │   └── game_core/            ← shared code every game can use
-│       ├── lib/src/theme/          calm dark-mode colors and styles
+│       ├── lib/src/theme/          the four calm color themes + theme picker
 │       ├── lib/src/settings/       settings, saved automatically
 │       ├── lib/src/storage/        saving data + auto-save slots
 │       ├── lib/src/stats/          games played / won, best times
 │       ├── lib/src/daily/          daily puzzle seeds, streak + calendar screen
+│       ├── lib/src/rewards/        streak milestones, rewards screen, streak counter
 │       ├── lib/src/feedback/       light vibration + soft sound effects
 │       ├── lib/src/widgets/        confetti, results card, tutorial cards, text size
 │       ├── lib/src/monetization/   ad + purchase interfaces (with fakes)
@@ -168,9 +169,11 @@ flutter test
 The tests check that every generated puzzle has **exactly one solution**,
 follows the rules, and matches its difficulty. They also check that the daily
 puzzle is the same for everyone, and cover gameplay (notes, undo, hints,
-mistake limit, winning), saving and resuming, stats, streaks, the calendar,
-settings, vibration and sound, the tutorial, and that every screen still
-fits small phones with larger text switched on.
+mistake limit, winning), saving and resuming, stats, streaks (missed days,
+freezes, midnight and clock changes), streak rewards (each given exactly
+once), color themes, the calendar, settings, vibration and sound, the
+tutorial, and that every screen still fits small phones with larger text
+switched on.
 
 To confirm the web version generates the same daily puzzle as phones, run the
 engine tests inside Chrome:
@@ -226,6 +229,55 @@ engine tests inside Chrome:
   finished ones. Pausing covers the whole board.
 - **Larger text.** Settings → Larger text makes the numbers, notes and all
   other text bigger.
+
+## Daily streak and rewards
+
+Solving the daily puzzle day after day builds a **streak**, shown big on the
+home screen with a soft flame ("7 day streak"). When a daily win makes it
+longer, the number counts up with a short animation. Tap it to open the
+**Streak rewards** screen: a progress bar to the next reward, what you own,
+every milestone, and the rules.
+
+All rewards are free and stay inside the game. No real money is involved.
+
+| Streak | Reward |
+| --- | --- |
+| Day 3 | A free hint (no ad) |
+| Day 7 | The **Forest** color theme |
+| Day 14 | A streak freeze |
+| Day 21 | The **Dusk** color theme |
+| Day 30 | The **Ember** color theme and the "Steady flame" badge |
+| After that | A free hint every 7 days, a streak freeze every 28 days |
+
+The win screen shows a "Reward unlocked!" banner on the day a reward is
+earned. Free hints are used before any ad is shown (the Hint button says
+"1 FREE"). Themes are chosen in *Settings → Color theme*; locked ones show
+the day that unlocks them.
+
+**The streak rules**
+
+- A day is a date on the phone's calendar. Solving that day's puzzle counts
+  once, whatever the time and however often. A puzzle finished just after
+  midnight counts for the date it belongs to.
+- The streak is the number of days solved in a row. It waits for today's
+  puzzle until the day is over.
+- Miss a day and the streak starts again at 1, unless you own a **streak
+  freeze**. A freeze is used by itself to cover one missed day, at the
+  moment you solve the next puzzle. The covered day keeps the streak alive
+  but is not counted (it shows as a snowflake on the calendar).
+- Missing two days in a row always starts the streak again. Freezes are
+  not wasted on it.
+- Everything earned is kept for good, even when the streak starts again or
+  statistics are reset. A reward is never given twice for the same day.
+- In a later streak, reaching a day whose reward you already have (say
+  day 7 again) gives a free hint instead.
+- Players who already had a streak before this feature get the rewards
+  for the days they had reached, the first time the game opens.
+
+To change the milestones, edit `StreakRewardPlan.standard` in
+`packages/game_core/lib/src/rewards/streak_reward_plan.dart`. To add or
+recolor a theme, edit `CalmColors` and `CalmThemes` in
+`packages/game_core/lib/src/theme/calm_theme.dart`.
 
 ### Changing the sounds
 
@@ -286,6 +338,11 @@ These ready-made pieces can be dropped into the new game too:
 | Vibration and sounds | `GameServices.of(context).feedback.play(FeedbackEvent.place)` (also `error`, `complete`, `select`) |
 | A win screen | `CalmConfetti()` on top, `ResultsCard(stats: [...])` for the numbers |
 | A streak calendar | `DailyStreakScreen(today: DateTime.now())` |
+| Streak rewards | Call `services.completeDaily(date)` when the daily puzzle is solved; it returns the new streak and any rewards |
+| The streak on the home screen | `StreakCounter(today: ..., onTap: ...)`, opening `StreakRewardsScreen(today: ...)` |
+| A "Reward unlocked!" moment | `ResultsCard(footer: RewardUnlockedBanner(rewards: ...))` |
+| Free hints before ads | `services.earnHint(context)` instead of `earnReward` |
+| Color themes | `CalmTheme.build(services.theme.colors)` and `ThemePicker()` in settings |
 | A first-run tutorial | `HowToPlayScreen(pages: [...], onDone: ...)` with `settings.tutorialSeen` |
 | Larger text | `CalmTextScale` in `MaterialApp.builder` (see `apps/sudoku/lib/app.dart`) |
 | A mistake limit setting | `settings.mistakeLimit` (0 means off) |

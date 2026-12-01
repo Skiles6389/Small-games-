@@ -19,6 +19,8 @@ class GameOutcome {
     required this.hintsUsed,
     this.previousBestSeconds,
     this.dailyStreak,
+    this.rewards = const [],
+    this.streakFreezeUsed = false,
   });
 
   final int seconds;
@@ -32,6 +34,12 @@ class GameOutcome {
 
   /// Set only for daily puzzles.
   final int? dailyStreak;
+
+  /// Streak rewards this win unlocked (daily puzzles only, usually none).
+  final List<GrantedReward> rewards;
+
+  /// True if a streak freeze covered a missed day to keep the streak.
+  final bool streakFreezeUsed;
 }
 
 /// Runs one game on screen: selection, input modes, timer, auto-save and
@@ -300,10 +308,17 @@ class GameController extends ChangeNotifier {
       game.elapsedSeconds,
     );
     int? streak;
+    var rewards = const <GrantedReward>[];
+    var freezeUsed = false;
     if (isDaily) {
-      final day = today ?? DateTime.now();
-      await _services.streak.recordCompletion(day);
-      streak = _services.streak.currentStreak(day);
+      // The win counts for the puzzle's own date, even if it was finished
+      // a little after midnight.
+      final day =
+          DailyPuzzle.parseKey(game.puzzle.dailyKey) ?? today ?? DateTime.now();
+      final result = await _services.completeDaily(day);
+      streak = result.streak.streak;
+      rewards = result.rewards;
+      freezeUsed = result.streak.freezeUsed;
     }
     outcome = GameOutcome(
       seconds: game.elapsedSeconds,
@@ -313,6 +328,8 @@ class GameController extends ChangeNotifier {
       hintsUsed: game.hintsUsed,
       previousBestSeconds: previousBest,
       dailyStreak: streak,
+      rewards: rewards,
+      streakFreezeUsed: freezeUsed,
     );
     if (!_disposed) notifyListeners();
   }

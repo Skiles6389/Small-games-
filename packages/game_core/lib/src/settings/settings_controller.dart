@@ -5,14 +5,17 @@ import '../storage/key_value_store.dart';
 /// Player settings, saved automatically.
 ///
 /// Settings shared by every game have their own getters below. A game can
-/// add its own switches with [getBool]/[setBool] (or [getInt]/[setInt] for
-/// "pick one of a few" choices) and its own key names.
+/// add its own switches with [getBool]/[setBool] (or [getInt]/[setInt] and
+/// [getString]/[setString] for "pick one of a few" choices) and its own key
+/// names.
 class SettingsController extends ChangeNotifier {
   SettingsController(this._store) {
     final data = _store.getJson(_key) ?? const {};
     for (final entry in data.entries) {
       final value = entry.value;
-      if (value is bool || value is int) _values[entry.key] = value as Object;
+      if (value is bool || value is int || value is String) {
+        _values[entry.key] = value as Object;
+      }
     }
   }
 
@@ -23,6 +26,7 @@ class SettingsController extends ChangeNotifier {
   static const largerTextKey = 'largerText';
   static const mistakeLimitKey = 'mistakeLimit';
   static const tutorialSeenKey = 'tutorialSeen';
+  static const themeKey = 'theme';
 
   final KeyValueStore _store;
   final Map<String, Object> _values = {};
@@ -40,6 +44,13 @@ class SettingsController extends ChangeNotifier {
   }
 
   Future<void> setInt(String key, int value) => _set(key, value);
+
+  String getString(String key, {required String defaultValue}) {
+    final value = _values[key];
+    return value is String ? value : defaultValue;
+  }
+
+  Future<void> setString(String key, String value) => _set(key, value);
 
   Future<void> _set(String key, Object value) async {
     if (_values[key] == value) return;
@@ -67,4 +78,8 @@ class SettingsController extends ChangeNotifier {
   /// True once the player has been through the "How to play" cards.
   bool get tutorialSeen => getBool(tutorialSeenKey, defaultValue: false);
   Future<void> setTutorialSeen(bool value) => setBool(tutorialSeenKey, value);
+
+  /// The id of the color theme the player picked (see `CalmThemes`).
+  String get themeId => getString(themeKey, defaultValue: 'midnight');
+  Future<void> setThemeId(String value) => setString(themeKey, value);
 }

@@ -46,6 +46,26 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
+            section('Appearance'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Color theme',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Keep a daily streak going to unlock more.',
+                    style: TextStyle(color: colors.textMuted, fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  const ThemePicker(),
+                ],
+              ),
+            ),
             section('Gameplay'),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
@@ -190,7 +210,9 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('Reset statistics?'),
                     content: const Text(
                       'Games played, best times and your daily streak will be '
-                      'cleared. This cannot be undone.',
+                      'cleared. This cannot be undone.\n\n'
+                      'Rewards you earned (hints, freezes, themes and badges) '
+                      'are kept.',
                     ),
                     actions: [
                       TextButton(

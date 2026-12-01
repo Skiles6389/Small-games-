@@ -61,6 +61,16 @@ class _WinScreenState extends State<WinScreen>
     super.dispose();
   }
 
+  /// Replaces this screen, so "back" from the rewards goes home (where the
+  /// streak counter shows the new day).
+  void _openRewards() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => StreakRewardsScreen(today: widget.today),
+      ),
+    );
+  }
+
   Animation<double> _interval(double begin, double end, [Curve? curve]) =>
       CurvedAnimation(
         parent: _anim,
@@ -72,6 +82,11 @@ class _WinScreenState extends State<WinScreen>
     final colors = CalmColors.of(context);
     final o = widget.outcome;
     final services = GameServices.of(context);
+    final notes = [
+      if (!o.isNewBest && o.previousBestSeconds != null)
+        'Your best: ${formatDuration(o.previousBestSeconds!)}',
+      if (o.streakFreezeUsed) 'A streak freeze covered the day you missed.',
+    ];
 
     final details = FadeTransition(
       opacity: _interval(0.35, 0.8),
@@ -97,9 +112,14 @@ class _WinScreenState extends State<WinScreen>
             const SizedBox(height: 24),
             ResultsCard(
               badge: o.isNewBest ? 'New best time' : null,
-              note: !o.isNewBest && o.previousBestSeconds != null
-                  ? 'Your best: ${formatDuration(o.previousBestSeconds!)}'
-                  : null,
+              note: notes.isEmpty ? null : notes.join('\n'),
+              // The claim moment for a streak reward.
+              footer: o.rewards.isEmpty
+                  ? null
+                  : RewardUnlockedBanner(
+                      rewards: o.rewards,
+                      onTap: _openRewards,
+                    ),
               stats: [
                 ResultStat(
                   label: 'Time',
@@ -140,12 +160,8 @@ class _WinScreenState extends State<WinScreen>
               if (widget.isDaily) ...[
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute<void>(
-                        builder: (_) => DailyStreakScreen(today: widget.today),
-                      ),
-                    ),
-                    child: const Text('Streak calendar'),
+                    onPressed: _openRewards,
+                    child: const Text('Streak rewards'),
                   ),
                 ),
                 const SizedBox(width: 12),

@@ -76,6 +76,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openRewards() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StreakRewardsScreen(today: widget.clock()),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final services = GameServices.of(context);
@@ -85,108 +93,116 @@ class _HomeScreenState extends State<HomeScreen> {
     final today = widget.clock();
     final dailyInProgress = GameController.peekDailyGame(services, today);
 
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Statistics',
+              icon: const Icon(Icons.bar_chart_rounded),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => StatsScreen(clock: widget.clock),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Daily streak',
+              icon: const Icon(Icons.calendar_month_rounded),
+              onPressed: _openStreak,
+            ),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Settings',
+              icon: const Icon(Icons.tune_rounded),
+              onPressed: () async {
+                await Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsScreen(),
+                  ),
+                );
+                if (mounted) setState(() {});
+              },
+            ),
+          ],
+        ),
+        const Spacer(flex: 2),
+        const _Logo(),
+        const SizedBox(height: 20),
+        Text(
+          'Sudoku',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.displaySmall?.copyWith(
+            fontWeight: FontWeight.w300,
+            letterSpacing: 2,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'A calm place for numbers',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.textMuted),
+        ),
+        const Spacer(flex: 2),
+        const SizedBox(height: 20),
+        StreakCounter(today: today, onTap: _openRewards),
+        const SizedBox(height: 12),
+        ListenableBuilder(
+          listenable: services.streak,
+          builder: (context, _) {
+            final completed = services.streak.isCompleted(today);
+            return _DailyCard(
+              date: today,
+              completed: completed,
+              inProgressSeconds: dailyInProgress?.elapsedSeconds,
+              // A solved daily puzzle is not replayed; show the
+              // calendar it was added to instead.
+              onTap: completed
+                  ? _openStreak
+                  : () => _run(
+                      () => openGame(
+                        context,
+                        GameController.daily(services, today),
+                      ),
+                    ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        if (saved != null) ...[
+          FilledButton(
+            onPressed: () => _run(() async {
+              final c = GameController.resume(services);
+              if (c != null) await openGame(context, Future.value(c));
+            }),
+            child: Text(
+              'Continue  ·  ${saved.puzzle.difficulty.label}  '
+              '${formatDuration(saved.elapsedSeconds)}',
+            ),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: _newGame, child: const Text('New game')),
+        ] else
+          FilledButton(onPressed: _newGame, child: const Text('New game')),
+        const Spacer(),
+        const SizedBox(height: 12),
+      ],
+    );
+
     return Scaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Statistics',
-                    icon: const Icon(Icons.bar_chart_rounded),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => StatsScreen(clock: widget.clock),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Daily streak',
-                    icon: const Icon(Icons.calendar_month_rounded),
-                    onPressed: _openStreak,
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Settings',
-                    icon: const Icon(Icons.tune_rounded),
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SettingsScreen(),
-                        ),
-                      );
-                      if (mounted) setState(() {});
-                    },
-                  ),
-                ],
+          // Spreads out on tall screens; scrolls instead of overflowing on
+          // short ones or with larger text.
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(child: content),
               ),
-              const Spacer(flex: 2),
-              const _Logo(),
-              const SizedBox(height: 20),
-              Text(
-                'Sudoku',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.displaySmall?.copyWith(
-                  fontWeight: FontWeight.w300,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'A calm place for numbers',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: colors.textMuted),
-              ),
-              const Spacer(flex: 2),
-              ListenableBuilder(
-                listenable: services.streak,
-                builder: (context, _) {
-                  final completed = services.streak.isCompleted(today);
-                  return _DailyCard(
-                    date: today,
-                    streak: services.streak.currentStreak(today),
-                    completed: completed,
-                    inProgressSeconds: dailyInProgress?.elapsedSeconds,
-                    // A solved daily puzzle is not replayed; show the
-                    // calendar it was added to instead.
-                    onTap: completed
-                        ? _openStreak
-                        : () => _run(
-                            () => openGame(
-                              context,
-                              GameController.daily(services, today),
-                            ),
-                          ),
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              if (saved != null) ...[
-                FilledButton(
-                  onPressed: () => _run(() async {
-                    final c = GameController.resume(services);
-                    if (c != null) await openGame(context, Future.value(c));
-                  }),
-                  child: Text(
-                    'Continue  ·  ${saved.puzzle.difficulty.label}  '
-                    '${formatDuration(saved.elapsedSeconds)}',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: _newGame,
-                  child: const Text('New game'),
-                ),
-              ] else
-                FilledButton(
-                  onPressed: _newGame,
-                  child: const Text('New game'),
-                ),
-              const Spacer(),
-            ],
+            ),
           ),
         ),
       ),
@@ -228,14 +244,12 @@ class _Logo extends StatelessWidget {
 class _DailyCard extends StatelessWidget {
   const _DailyCard({
     required this.date,
-    required this.streak,
     required this.completed,
     required this.onTap,
     this.inProgressSeconds,
   });
 
   final DateTime date;
-  final int streak;
   final bool completed;
   final VoidCallback onTap;
 
@@ -289,21 +303,11 @@ class _DailyCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Column(
-                children: [
-                  Text(
-                    '$streak',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      color: streak > 0 ? colors.accent : colors.textMuted,
-                    ),
-                  ),
-                  Text(
-                    streak == 1 ? 'day' : 'days',
-                    style: TextStyle(color: colors.textMuted, fontSize: 11),
-                  ),
-                ],
+              Icon(
+                completed
+                    ? Icons.calendar_month_rounded
+                    : Icons.play_arrow_rounded,
+                color: colors.textMuted,
               ),
             ],
           ),

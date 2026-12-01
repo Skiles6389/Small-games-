@@ -27,9 +27,9 @@ const List<TutorialPage> sudokuTutorialPages = [
   TutorialPage(
     title: 'Play your way',
     body:
-        'Stuck? Ask for a hint. Come back each day for the daily puzzle '
-        'and grow your streak. Settings has sounds, a 3-mistake challenge '
-        'and larger text.',
+        'Stuck? Ask for a hint. Solve the daily puzzle day after day and '
+        'your streak earns free hints and new color themes. Settings has '
+        'sounds, a 3-mistake challenge and larger text.',
     illustration: _ExtrasPicture(),
   ),
 ];

@@ -111,7 +111,9 @@ class _GameScreenState extends State<GameScreen>
     final messenger = ScaffoldMessenger.of(context);
     _busy = true;
     _c.pauseTimer();
-    final earned = await services.earnReward(context, placement: 'hint');
+    // Uses a free hint from the streak rewards if there is one; only
+    // otherwise is the ad shown.
+    final earned = await services.earnHint(context);
     _busy = false;
     if (!mounted) return;
     _c.resumeTimer();
@@ -247,6 +249,7 @@ class _GameScreenState extends State<GameScreen>
             _c,
             services.settings,
             services.purchases,
+            services.rewards,
           ]),
           builder: (context, _) {
             final game = _c.game;
@@ -341,6 +344,7 @@ class _GameScreenState extends State<GameScreen>
                   notesMode: _c.notesMode,
                   canUndo: game.canUndo,
                   hintNeedsAd: !services.purchases.adsRemoved,
+                  freeHints: services.rewards.hints,
                   onUndo: _c.undo,
                   onErase: _c.erase,
                   onToggleNotes: _c.toggleNotesMode,
