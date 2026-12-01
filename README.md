@@ -39,13 +39,17 @@ Small-games-/
 ├── packages/
 │   └── game_core/            ← shared code every game can use
 │       ├── lib/src/theme/          calm dark-mode colors and styles
-│       ├── lib/src/settings/       on/off settings, saved automatically
+│       ├── lib/src/settings/       settings, saved automatically
 │       ├── lib/src/storage/        saving data + auto-save slots
 │       ├── lib/src/stats/          games played / won, best times
-│       ├── lib/src/daily/          daily puzzle seeds + streak counter
+│       ├── lib/src/daily/          daily puzzle seeds, streak + calendar screen
+│       ├── lib/src/feedback/       light vibration + soft sound effects
+│       ├── lib/src/widgets/        confetti, results card, tutorial cards, text size
 │       ├── lib/src/monetization/   ad + purchase interfaces (with fakes)
 │       ├── lib/src/random/         random numbers that match on every device
 │       ├── lib/src/services/       bundles all of the above for an app
+│       ├── assets/sounds/          the three sound effects (tiny WAV files)
+│       ├── tool/                   script that generates the sounds
 │       └── test/
 └── apps/
     └── sudoku/               ← the Sudoku app
@@ -54,7 +58,7 @@ Small-games-/
         │   ├── app.dart            theme + first screen
         │   ├── engine/             puzzle generator, solver, difficulty grading
         │   ├── game/               game rules, undo, notes, timer, saving
-        │   ├── screens/            home, game, win, stats, settings
+        │   ├── screens/            home, game, win, stats, settings, tutorial
         │   └── widgets/            board, number pad, action buttons
         ├── test/                   unit + widget tests
         ├── web/  android/  ios/    platform folders made by Flutter
@@ -164,7 +168,9 @@ flutter test
 The tests check that every generated puzzle has **exactly one solution**,
 follows the rules, and matches its difficulty. They also check that the daily
 puzzle is the same for everyone, and cover gameplay (notes, undo, hints,
-winning), saving and resuming, stats, streaks and settings.
+mistake limit, winning), saving and resuming, stats, streaks, the calendar,
+settings, vibration and sound, the tutorial, and that every screen still
+fits small phones with larger text switched on.
 
 To confirm the web version generates the same daily puzzle as phones, run the
 engine tests inside Chrome:
@@ -190,18 +196,60 @@ engine tests inside Chrome:
 - **Auto-save.** Your game is saved after every move and when you leave the
   app, so you can resume with "Continue".
 
+## What the polish round added
+
+- **Feedback.** A light vibration when you place a number, make a mistake or
+  finish (on by default), and soft sound effects (off by default). Each has
+  its own switch in Settings. Browsers on iPhone can't vibrate, so there it
+  simply does nothing.
+- **Win celebration.** A ripple runs across the board from your last move,
+  then a results card shows your time, mistakes, hints, a "New best time"
+  badge and, for daily puzzles, your streak. A little confetti drifts down.
+  If the phone is set to reduce motion, the animations are skipped.
+- **Smart notes.** Placing a number removes it from the notes in the same
+  row, column and box (switch in Settings, on by default). The new
+  **Auto notes** button pencils in every possible number for you. It is free
+  and does not count as a hint.
+- **Mistake limit.** Settings → Mistake limit: *Off* or *3 mistakes*. With
+  the limit on, the third mistake ends the game. You can take a
+  **second chance** (a fake rewarded ad) or **restart the puzzle**. The
+  choice applies from your next game, so it never ends a game you are
+  already playing.
+- **Daily streak calendar.** A month view of the daily puzzles you solved,
+  with your current streak, best streak and total. Open it from the calendar
+  icon on the home screen, the stats screen, or after a daily win.
+- **How to play.** Four swipeable cards the first time the game opens. You
+  can read them again from Settings → How to play.
+- **Clearer board.** The selected cell has an outline, matching numbers
+  light up, and a number that repeats in a row, column or box is marked in
+  red. The number pad shows how many of each number are left and greys out
+  finished ones. Pausing covers the whole board.
+- **Larger text.** Settings → Larger text makes the numbers, notes and all
+  other text bigger.
+
+### Changing the sounds
+
+The three sounds are made by a small script from plain tones (no recordings,
+so nothing to license). To retune them, edit the numbers in
+`packages/game_core/tool/generate_sounds.dart` and run:
+
+```bash
+cd packages/game_core
+dart run tool/generate_sounds.dart
+```
+
 ## What's stubbed (fake for now)
 
 | Piece | Interface | Fake used today |
 | --- | --- | --- |
-| Rewarded ads (for hints) | `AdService.showRewarded` | A small "Ad placeholder" dialog that counts down for 2 seconds |
+| Rewarded ads (for hints and the "second chance") | `AdService.showRewarded` | A small "Ad placeholder" dialog that counts down for 2 seconds |
 | Interstitial ads | `AdService.showInterstitial` | Does nothing. It only logs, after every 3rd finished game |
 | Banner ads | `AdService.buildBanner` | A quiet "Banner ad placeholder" strip under the game |
 | "Remove Ads" purchase | `PurchaseService` | "Buying" is free and instant, and is remembered on the device |
 
 All of these live in `packages/game_core/lib/src/monetization/`. Once
-"Remove Ads" is bought, banners and interstitials disappear, and hints no
-longer need an ad.
+"Remove Ads" is bought, banners and interstitials disappear, and hints and
+second chances no longer need an ad.
 
 ### Adding real ads or purchases later (outline)
 
@@ -231,6 +279,16 @@ No game code needs to change, because games only talk to the interfaces.
    `apps/sudoku/lib/main.dart` and `app.dart` do.
 
 Settings, stats, streaks, saves, ads and the look then work the same way.
+These ready-made pieces can be dropped into the new game too:
+
+| Want | Use |
+| --- | --- |
+| Vibration and sounds | `GameServices.of(context).feedback.play(FeedbackEvent.place)` (also `error`, `complete`, `select`) |
+| A win screen | `CalmConfetti()` on top, `ResultsCard(stats: [...])` for the numbers |
+| A streak calendar | `DailyStreakScreen(today: DateTime.now())` |
+| A first-run tutorial | `HowToPlayScreen(pages: [...], onDone: ...)` with `settings.tutorialSeen` |
+| Larger text | `CalmTextScale` in `MaterialApp.builder` (see `apps/sudoku/lib/app.dart`) |
+| A mistake limit setting | `settings.mistakeLimit` (0 means off) |
 
 ---
 
