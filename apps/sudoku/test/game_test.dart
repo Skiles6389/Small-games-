@@ -272,7 +272,9 @@ void main() {
       for (final i in cells.take(4)) {
         g.enterDigit(i, wrongDigit(g, i));
       }
-      final json = g.toJson()..['chances'] = 2;
+      final json = g.toJson()
+        ..['chances'] = 2
+        ..remove('allowed');
       final loaded = SudokuGame.fromJson(json)!;
       expect(loaded.mistakesAllowed, 5);
       expect(loaded.isFailed, isFalse, reason: 'not ended by the update');
@@ -424,6 +426,8 @@ void main() {
 
     test('hidden mistakes get no error feedback', () async {
       final services = GameServices.inMemory(gameId: 'sudoku');
+      // Mistakes can only be hidden with the mistake limit off.
+      await services.settings.setMistakeLimit(0);
       await services.settings.setShowMistakes(false);
       await services.settings.setHighlightConflicts(false);
       final c = await GameController.newGame(
@@ -452,6 +456,7 @@ void main() {
       'number pad counts what is left without giving answers away',
       () async {
         final services = GameServices.inMemory(gameId: 'sudoku');
+        await services.settings.setMistakeLimit(0);
         final c = await GameController.newGame(
           services,
           Difficulty.easy,
@@ -596,32 +601,6 @@ void main() {
         reason: 'a restart is a new attempt',
       );
       c.dispose();
-    });
-
-    test('the mistake limit is fixed when a game starts', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
-      final relaxed = await GameController.newGame(
-        services,
-        Difficulty.easy,
-        seed: 6,
-      );
-      relaxed.resumeTimer();
-      await services.settings.setMistakeLimit(3);
-      for (var k = 0; k < 4; k++) {
-        blunder(relaxed);
-      }
-      expect(relaxed.isFailed, isFalse, reason: 'started without a limit');
-      relaxed.dispose();
-
-      final strict = await GameController.daily(services, DateTime(2026, 3, 9));
-      expect(strict.game.mistakeLimit, 3);
-      await services.settings.setMistakeLimit(0);
-      strict.resumeTimer();
-      blunder(strict);
-      blunder(strict);
-      blunder(strict);
-      expect(strict.isFailed, isTrue, reason: 'started with the limit');
-      strict.dispose();
     });
 
     test('a later win reports the best time it had to beat', () async {

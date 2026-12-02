@@ -45,7 +45,12 @@ class GameOutcome {
 /// Runs one game on screen: selection, input modes, timer, auto-save and
 /// recording the result. Widgets listen to it and rebuild on changes.
 class GameController extends ChangeNotifier {
-  GameController._(this.game, this._services, this._slot, {this.today});
+  GameController._(this.game, this._services, this._slot, {this.today}) {
+    // A game picked up again plays by today's setting, not the one from
+    // the day it was started.
+    _followMistakeLimit();
+    _services.settings.addListener(_followMistakeLimit);
+  }
 
   static const _currentSlot = 'current';
   static const _dailySlot = 'daily';
@@ -72,7 +77,7 @@ class GameController extends ChangeNotifier {
   bool get isPaused => _paused;
   bool get isSolved => game.isSolved;
 
-  /// Out of mistakes: waiting for a second chance or a restart.
+  /// Out of mistakes: waiting for an extra life, a restart or a new game.
   bool get isFailed => game.isFailed;
   bool get isDaily => game.puzzle.isDaily;
   String get statsMode => isDaily ? 'daily' : game.puzzle.difficulty.name;
@@ -190,7 +195,7 @@ class GameController extends ChangeNotifier {
   /// Number pad press: a digit or a pencil mark depending on [notesMode].
   void input(int digit) {
     final i = selected;
-    if (i == null || _paused || isSolved) return;
+    if (i == null || _paused || isSolved || isFailed) return;
     if (notesMode) {
       // Pencil marks only go in empty cells; a filled cell is left alone
       // rather than being overwritten by surprise.
@@ -217,7 +222,7 @@ class GameController extends ChangeNotifier {
 
   void erase() {
     final i = selected;
-    if (i == null || _paused) return;
+    if (i == null || _paused || isFailed) return;
     if (game.erase(i)) {
       _feedback(FeedbackEvent.select);
       _afterMove();
@@ -225,7 +230,7 @@ class GameController extends ChangeNotifier {
   }
 
   void undo() {
-    if (_paused) return;
+    if (_paused || isFailed) return;
     if (game.undo()) {
       _feedback(FeedbackEvent.select);
       _afterMove();
@@ -235,7 +240,7 @@ class GameController extends ChangeNotifier {
   /// Fills in every possible pencil mark. Free: no ad, and it does not
   /// count as a hint.
   void autoFillNotes() {
-    if (_paused || isSolved) return;
+    if (_paused || isSolved || isFailed) return;
     if (game.autoFillNotes()) {
       _feedback(FeedbackEvent.place);
       _afterMove();
@@ -278,9 +283,21 @@ class GameController extends ChangeNotifier {
     _stopTimer();
   }
 
-  /// Starts the same puzzle again from the beginning.
+  /// The mistake limit in Settings applies straight away, also to a game
+  /// already under way (a daily puzzle started before the limit was
+  /// switched on, or a game saved by an older version). The game decides
+  /// the details: see [SudokuGame.setMistakeLimit].
+  void _followMistakeLimit() {
+    if (_disposed || _abandoned || game.isSolved) return;
+    if (!game.setMistakeLimit(settings.mistakeLimit)) return;
+    notifyListeners();
+    unawaited(save());
+  }
+
+  /// Starts the same puzzle again from the beginning, with the mistake
+  /// limit as it is set now.
   Future<void> restart() async {
-    game.restart();
+    game.restart(mistakeLimit: settings.mistakeLimit);
     notesMode = false;
     lastMoveCell = null;
     _stopTimer();
@@ -356,6 +373,7 @@ class GameController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _services.settings.removeListener(_followMistakeLimit);
     _timer?.cancel();
     if (!game.isSolved) unawaited(save());
     super.dispose();

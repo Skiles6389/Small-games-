@@ -369,8 +369,10 @@ void main() {
     expect(cellColor(tester, empty), sameColor(tint));
     expect(cellColor(tester, clash), sameColor(tint));
 
-    // With the options off, the clash is no longer tinted.
+    // With the options off, the clash is no longer tinted. (Mistakes can
+    // only be hidden with the mistake limit off.)
     await services.settings.setHighlightConflicts(false);
+    await services.settings.setMistakeLimit(0);
     await services.settings.setShowMistakes(false);
     await tester.pumpAndSettle();
     expect(cellColor(tester, clash).a, 0);
@@ -842,6 +844,8 @@ void main() {
   testWidgets('settings and stats screens open', (tester) async {
     usePhoneScreen(tester);
     final services = await returningPlayer();
+    // "Show mistakes" is only a free choice with the mistake limit off.
+    await services.settings.setMistakeLimit(0);
     await tester.pumpWidget(SudokuApp(services: services, clock: () => today));
 
     await tester.tap(find.byTooltip('Settings'));
@@ -873,15 +877,23 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
 
-    // Mistake limit: Off / 3 mistakes. A limit forces mistakes to be shown.
-    expect(settings.mistakeLimit, 0);
-    await tester.tap(find.text('3 mistakes'));
-    await tester.pump();
+    // Mistake limit: Off / 3 mistakes, and it starts on. A limit forces
+    // mistakes to be shown.
     expect(settings.mistakeLimit, 3);
+    expect(find.textContaining('third mistake ends the game'), findsOneWidget);
+    expect(find.textContaining('one extra life per puzzle'), findsOneWidget);
     expect(find.text('Always on with a mistake limit'), findsOneWidget);
     await tester.tap(find.text('Show mistakes'));
     await tester.pump();
     expect(settings.showMistakes, isTrue, reason: 'locked by the limit');
+    await tester.tap(find.text('Off'));
+    await tester.pump();
+    expect(settings.mistakeLimit, 0);
+    expect(find.textContaining('mistakes never end the game'), findsOneWidget);
+    expect(find.text('Always on with a mistake limit'), findsNothing);
+    await tester.tap(find.text('3 mistakes'));
+    await tester.pump();
+    expect(settings.mistakeLimit, 3);
     await tester.tap(find.text('Off'));
     await tester.pump();
     expect(settings.mistakeLimit, 0);

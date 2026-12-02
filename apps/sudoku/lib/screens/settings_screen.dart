@@ -78,8 +78,10 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'With a limit, the third mistake ends the game. '
-                    'Starts with your next game.',
+                    settings.mistakeLimit > 0
+                        ? 'The third mistake ends the game. You can watch a '
+                              'video for one extra life per puzzle.'
+                        : 'No limit: mistakes never end the game.',
                     style: TextStyle(color: colors.textMuted, fontSize: 14),
                   ),
                   const SizedBox(height: 12),
