@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'ad_config.dart';
 import 'app.dart';
 import 'engine/sudoku_generator.dart';
 
@@ -9,6 +10,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Phones stay in portrait. Browsers ignore this.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  final services = await GameServices.create(gameId: SudokuGenerator.gameId);
+  // Phones get real (for now: test) AdMob ads; the web gets placeholders.
+  final services = await GameServices.create(
+    gameId: SudokuGenerator.gameId,
+    adConfig: sudokuAdConfig,
+  );
   runApp(SudokuApp(services: services));
 }

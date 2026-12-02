@@ -10,7 +10,7 @@ import 'package:game_core/game_core.dart';
 | --- | --- |
 | `CalmTheme`, `CalmColors` | The calm dark-mode look. Use `CalmColors.of(context)` in widgets |
 | `CalmThemes`, `ThemePicker` | The four color themes (Midnight, Forest, Dusk, Ember) and a picker that only lets unlocked ones be chosen |
-| `GameServices`, `GameServicesScope` | Creates and shares everything below. Use `GameServices.of(context)`. `completeDaily(date)` records a daily win and hands out rewards; `earnHint(context)` uses a free hint before an ad |
+| `GameServices`, `GameServicesScope` | Creates and shares everything below. Use `GameServices.of(context)`. `completeDaily(date)` records a daily win and hands out rewards; `earnReward(context, ...)` shows a rewarded video and `earnHint(context)` uses a free hint first; `showInterstitialIfDue(context)` shows the occasional full-screen ad between games |
 | `SettingsController` | Settings saved automatically (vibration, sound, larger text, mistake limit, tutorial seen). Games can add their own keys |
 | `KeyValueStore`, `SaveSlot` | Saving data (device storage, or memory in tests) and auto-save slots |
 | `StatsRepository` | Games played and won, plus best and average times for each mode |
@@ -25,8 +25,12 @@ import 'package:game_core/game_core.dart';
 | `HowToPlayScreen`, `TutorialPage` | Swipeable first-run tutorial cards |
 | `CalmTextScale` | Applies the "Larger text" setting to a whole app |
 | `SeededRandom`, `stableHash` | Random numbers that come out the same on phones and on the web |
-| `AdService`, `PurchaseService` | Ad and in-app purchase interfaces, with fake versions |
-| `AdBannerSlot` | A banner placeholder that hides itself after "Remove Ads" |
+| `AdService` | What games ask of ads: a banner, a rewarded video, a full-screen ad, privacy choices |
+| `AdMobAdService`, `AdsSdk` | Real Google AdMob ads on Android and iOS: consent (UMP), Apple's tracking prompt, loading and showing. The decisions are testable; `GoogleAdsSdk` holds the SDK calls and is left out of web builds |
+| `FakeAdService` | Labeled placeholder ads for the web, instant fakes for tests |
+| `AdConfig`, `AdUnitIds`, `createAdService` | A game's AdMob ids (Google's test ids built in) and the right ad service for the device |
+| `BannerStrip`, `AdBannerSlot` | The strip a banner lives in: reserved while loading, folds away if nothing loads, gone after "Remove Ads" |
+| `PurchaseService` | In-app purchase interface, with a fake version |
 
 Run the tests with `flutter test`. Add `--platform chrome` to run them in a
 browser.

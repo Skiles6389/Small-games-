@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../daily/streak_tracker.dart';
 import '../feedback/game_feedback.dart';
 import '../feedback/sound_player.dart';
+import '../monetization/ad_config.dart';
 import '../monetization/ad_service.dart';
+import '../monetization/platform_ads.dart';
 import '../monetization/purchase_service.dart';
 import '../rewards/streak_reward_plan.dart';
 import '../rewards/streak_rewards.dart';
@@ -53,14 +55,19 @@ class GameServices {
     );
   }
 
-  /// Real storage, vibration and sound on the device, fake ads and
-  /// purchases.
-  static Future<GameServices> create({required String gameId}) async {
+  /// Real storage, vibration and sound on the device, and fake purchases.
+  ///
+  /// With an [adConfig], Android and iOS get real AdMob ads. The web (and
+  /// a game without a config) gets labeled placeholder ads instead.
+  static Future<GameServices> create({
+    required String gameId,
+    AdConfig? adConfig,
+  }) async {
     final store = await SharedPreferencesStore.create();
     final services = GameServices(
       gameId: gameId,
       store: store,
-      ads: FakeAdService(),
+      ads: createAdService(adConfig),
       purchases: FakePurchaseService(store),
       sounds: AudioplayersSoundPlayer(),
     );
@@ -104,10 +111,12 @@ class GameServices {
   /// Show an interstitial after every N finished games.
   final int interstitialEvery;
   int _finishedGames = 0;
+  bool _interstitialDue = false;
 
   Future<void> initialize() async {
-    await ads.initialize();
     await purchases.initialize();
+    // Returns at once; consent and ad loading carry on in the background.
+    await ads.initialize();
     // Players who already had a streak before rewards existed get the
     // milestones they passed.
     await rewards.catchUp();
@@ -134,34 +143,48 @@ class GameServices {
 
   SaveSlot saveSlot(String name) => SaveSlot(store, gameId: gameId, name: name);
 
-  /// Asks the player to watch a rewarded ad. Returns true if they earned the
-  /// reward. Players who bought "Remove Ads" get the reward straight away.
-  Future<bool> earnReward(
+  /// Asks the player to watch a rewarded video and says how it went.
+  /// Players who bought "Remove Ads" get the reward straight away.
+  Future<RewardedAdResult> earnReward(
     BuildContext context, {
     required String placement,
-  }) async {
-    if (purchases.adsRemoved) return true;
-    final result = await ads.showRewarded(context, placement: placement);
-    return result == RewardedAdResult.rewarded;
+  }) {
+    if (purchases.adsRemoved) return Future.value(RewardedAdResult.rewarded);
+    return ads.showRewarded(context, placement: placement);
   }
 
   /// Gets the player a hint. Free for players who removed ads; otherwise a
   /// free hint from the streak rewards is used if there is one, and only
-  /// then is a rewarded ad shown. Returns true if the hint was earned.
-  Future<bool> earnHint(BuildContext context) {
-    if (purchases.adsRemoved) return Future.value(true);
-    if (rewards.hints > 0) return rewards.spendHint();
+  /// then is a rewarded video shown.
+  Future<RewardedAdResult> earnHint(BuildContext context) async {
+    if (purchases.adsRemoved) return RewardedAdResult.rewarded;
+    if (rewards.hints > 0) {
+      return await rewards.spendHint()
+          ? RewardedAdResult.rewarded
+          : RewardedAdResult.unavailable;
+    }
     return earnReward(context, placement: 'hint');
   }
 
-  /// Call when a game ends; shows an interstitial every [interstitialEvery]
-  /// games unless ads were removed.
-  Future<void> onGameFinished(BuildContext context) async {
+  /// Call when a game has been finished. Every [interstitialEvery] games
+  /// this makes a full-screen ad due; it is shown by
+  /// [showInterstitialIfDue], never by this.
+  void onGameFinished() {
     _finishedGames++;
-    if (purchases.adsRemoved || interstitialEvery <= 0) return;
-    if (_finishedGames % interstitialEvery == 0) {
-      await ads.showInterstitial(context, placement: 'game_end');
+    if (interstitialEvery > 0 && _finishedGames % interstitialEvery == 0) {
+      _interstitialDue = true;
     }
+  }
+
+  /// Call at a natural break between games (for example when the player
+  /// leaves the results screen). Shows a full-screen ad if one is due and
+  /// completes when it is closed. Never shows one to players who removed
+  /// ads.
+  Future<void> showInterstitialIfDue(BuildContext context) async {
+    if (!_interstitialDue) return;
+    _interstitialDue = false;
+    if (purchases.adsRemoved) return;
+    await ads.showInterstitial(context, placement: 'game_end');
   }
 
   static GameServices of(BuildContext context) {
@@ -187,7 +210,9 @@ class GameServicesScope extends InheritedWidget {
       services != oldWidget.services;
 }
 
-/// A banner ad slot that disappears once ads are removed.
+/// The strip a banner ad lives in. Put it in a `Column` beside the game
+/// (never over it). It keeps its height while the ad loads, folds away if
+/// none can be loaded, and is gone entirely once ads are removed.
 class AdBannerSlot extends StatelessWidget {
   const AdBannerSlot({super.key, required this.placement});
 

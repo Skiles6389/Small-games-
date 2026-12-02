@@ -548,7 +548,7 @@ void main() {
   });
 
   group('mistake limit', () {
-    testWidgets('three mistakes end the game; second chance or restart', (
+    testWidgets('three mistakes end the game; extra life or restart', (
       tester,
     ) async {
       usePhoneScreen(tester);
@@ -572,7 +572,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Out of mistakes'), findsOneWidget);
       expect(mistakes().data, 'Mistakes  3/3');
-      expect(find.text('Second chance  ·  AD'), findsOneWidget);
+      expect(find.text('Watch a video for an extra life'), findsOneWidget);
 
       // The clock is stopped and the pad is locked.
       final time = GameController.peekSavedGame(services)!.elapsedSeconds;
@@ -581,8 +581,8 @@ void main() {
       expect(GameController.peekSavedGame(services)!.elapsedSeconds, time);
       expect(GameController.peekSavedGame(services)!.values[empties[3]], 0);
 
-      // Second chance: watch the (instant, fake) ad and carry on.
-      await tester.tap(find.byKey(const ValueKey('second-chance')));
+      // Extra life: watch the (instant, fake) video and carry on.
+      await tester.tap(find.byKey(const ValueKey('extra-life')));
       await tester.pumpAndSettle();
       expect(find.text('Out of mistakes'), findsNothing);
       expect(mistakes().data, 'Mistakes  3/4');

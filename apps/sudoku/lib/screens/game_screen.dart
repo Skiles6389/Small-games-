@@ -37,6 +37,10 @@ class _GameScreenState extends State<GameScreen>
   bool _busy = false;
   bool _leaving = false;
 
+  /// Why the last try for an extra life gave none (shown on the game-over
+  /// panel).
+  String? _extraLifeNote;
+
   @override
   void initState() {
     super.initState();
@@ -112,43 +116,71 @@ class _GameScreenState extends State<GameScreen>
     _busy = true;
     _c.pauseTimer();
     // Uses a free hint from the streak rewards if there is one; only
-    // otherwise is the ad shown.
-    final earned = await services.earnHint(context);
+    // otherwise is a video shown.
+    final result = await services.earnHint(context);
     _busy = false;
     if (!mounted) return;
     _c.resumeTimer();
     final target = _c.hintTarget;
-    if (earned && target != null) {
-      _c.applyHint(target);
-    } else if (!earned) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Watch the whole ad to get a hint.')),
-      );
+    if (result.earned) {
+      if (target != null) _c.applyHint(target);
+      return;
     }
-  }
-
-  /// Out of mistakes: a (fake) rewarded ad buys one more mistake.
-  Future<void> _secondChance() async {
-    // A double tap must not open two ads.
-    if (_busy) return;
-    final services = GameServices.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    _busy = true;
-    final earned = await services.earnReward(
-      context,
-      placement: 'second_chance',
-    );
-    _busy = false;
-    if (!mounted) return;
-    if (earned) {
-      _c.grantSecondChance();
-    } else {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Watch the whole ad to get a second chance.'),
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result == RewardedAdResult.unavailable
+                ? 'No video is available right now. Please try again in a '
+                      'moment.'
+                : 'No hint this time. The video has to play to the end.',
+          ),
         ),
       );
-    }
+  }
+
+  /// Out of mistakes: watching a video gives one more mistake, once per
+  /// puzzle, and the same board carries on.
+  Future<void> _extraLife() async {
+    // A double tap must not open two videos.
+    if (_busy || !_c.canUseExtraLife) return;
+    final services = GameServices.of(context);
+    _busy = true;
+    setState(() => _extraLifeNote = null);
+    final result = await services.earnReward(context, placement: 'extra_life');
+    _busy = false;
+    if (!mounted) return;
+    // On success the panel simply lifts and play carries on. (No pop-up
+    // message: it would sit on top of the number pad.)
+    if (result.earned && _c.useExtraLife()) return;
+    // No reward, no life: say why, kindly, and leave the choice open.
+    setState(() {
+      _extraLifeNote = result == RewardedAdResult.unavailable
+          ? 'No video is available right now. Check your connection and '
+                'try again in a moment.'
+          : 'No extra life this time. The video has to play to the end.';
+    });
+  }
+
+  Future<void> _restart() async {
+    setState(() => _extraLifeNote = null);
+    await _c.restart();
+  }
+
+  /// Leaves this (lost) game for a fresh puzzle of the same difficulty.
+  void _newGame() {
+    // A double tap must not start two games.
+    if (_leaving) return;
+    _leaving = true;
+    final services = GameServices.of(context);
+    // The lost game must not save itself over the new one on its way out.
+    _c.abandon();
+    openGame(
+      context,
+      GameController.newGame(services, _c.game.puzzle.difficulty),
+      replace: true,
+    );
   }
 
   Future<void> _openSettings() async {
@@ -258,28 +290,60 @@ class _GameScreenState extends State<GameScreen>
             final playable = !_userPaused && !failed && !_c.isSolved;
             return Column(
               children: [
+                // The ad has its own strip at the top, away from the number
+                // pad, so it is never over the board or the controls and is
+                // hard to tap by accident.
+                const AdBannerSlot(placement: 'game_top'),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
                   child: Row(
                     children: [
                       Expanded(
-                        child: _c.mistakesVisible
-                            ? Text(
-                                game.mistakeLimit > 0
-                                    ? 'Mistakes  ${game.mistakes}/'
-                                          '${game.mistakeLimit + game.secondChances}'
-                                    : 'Mistakes  ${game.mistakes}',
-                                key: const ValueKey('mistakes'),
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.fade,
-                                style: TextStyle(
-                                  color: failed
-                                      ? colors.error
-                                      : colors.textMuted,
+                        child: Row(
+                          children: [
+                            if (_c.mistakesVisible)
+                              Flexible(
+                                child: Text(
+                                  game.mistakeLimit > 0
+                                      ? 'Mistakes  ${game.mistakes}/'
+                                            '${game.mistakesAllowed}'
+                                      : 'Mistakes  ${game.mistakes}',
+                                  key: const ValueKey('mistakes'),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.fade,
+                                  style: TextStyle(
+                                    color: failed
+                                        ? colors.error
+                                        : colors.textMuted,
+                                  ),
                                 ),
-                              )
-                            : const SizedBox.shrink(),
+                              ),
+                            // Explains why the limit went up by one.
+                            if (game.extraLivesUsed > 0 && !failed) ...[
+                              const SizedBox(width: 10),
+                              Icon(
+                                Icons.favorite_rounded,
+                                size: 13,
+                                color: colors.accent,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Extra life',
+                                  key: const ValueKey('extra-life-badge'),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.fade,
+                                  style: TextStyle(
+                                    color: colors.accent,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Icon(
@@ -325,10 +389,14 @@ class _GameScreenState extends State<GameScreen>
                               child: _BoardCover(
                                 visible: failed,
                                 child: _GameOverOverlay(
-                                  mistakes: game.mistakes,
-                                  needsAd: !services.purchases.adsRemoved,
-                                  onSecondChance: _secondChance,
-                                  onRestart: _c.restart,
+                                  canUseExtraLife: _c.canUseExtraLife,
+                                  needsVideo: !services.purchases.adsRemoved,
+                                  note: _extraLifeNote,
+                                  onExtraLife: _extraLife,
+                                  onRestart: _restart,
+                                  // A daily puzzle has no "new game": the
+                                  // next one comes tomorrow.
+                                  onNewGame: _c.isDaily ? null : _newGame,
                                 ),
                               ),
                             ),
@@ -364,7 +432,6 @@ class _GameScreenState extends State<GameScreen>
                   ),
                 ),
                 const SizedBox(height: 8),
-                const AdBannerSlot(placement: 'game_bottom'),
               ],
             );
           },
@@ -442,20 +509,41 @@ class _PausedOverlay extends StatelessWidget {
 /// Shown when the mistake limit is used up.
 class _GameOverOverlay extends StatelessWidget {
   const _GameOverOverlay({
-    required this.mistakes,
-    required this.needsAd,
-    required this.onSecondChance,
+    required this.canUseExtraLife,
+    required this.needsVideo,
+    required this.note,
+    required this.onExtraLife,
     required this.onRestart,
+    required this.onNewGame,
   });
 
-  final int mistakes;
-  final bool needsAd;
-  final VoidCallback onSecondChance;
+  /// False once this puzzle's one extra life has been used.
+  final bool canUseExtraLife;
+
+  /// False for players who removed ads: they get the life without a video.
+  final bool needsVideo;
+
+  /// Why the last try for an extra life gave none, if it did.
+  final String? note;
+  final VoidCallback onExtraLife;
   final VoidCallback onRestart;
+
+  /// Null hides the button (daily puzzles).
+  final VoidCallback? onNewGame;
 
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
+    final muted = TextStyle(color: colors.textMuted, height: 1.4);
+    // Two buttons share a row here, so they get slimmer padding and their
+    // labels shrink a little rather than wrap.
+    final slim = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+    );
+    Widget label(String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, maxLines: 1, softWrap: false),
+    );
     return _OverlayPanel(
       children: [
         Text(
@@ -465,24 +553,89 @@ class _GameOverOverlay extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w300),
         ),
         const SizedBox(height: 8),
-        Text(
-          'That was mistake number $mistakes. Take a second chance to keep '
-          'going, or start this puzzle again.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: colors.textMuted, height: 1.4),
-        ),
-        const SizedBox(height: 20),
-        FilledButton(
-          key: const ValueKey('second-chance'),
-          onPressed: onSecondChance,
-          child: Text(needsAd ? 'Second chance  ·  AD' : 'Second chance'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          key: const ValueKey('restart-puzzle'),
-          onPressed: onRestart,
-          child: const Text('Restart puzzle'),
-        ),
+        if (canUseExtraLife) ...[
+          Text(
+            needsVideo
+                ? 'Watch a short video to get one more mistake and carry on '
+                      'with this board.'
+                : 'Use your extra life to get one more mistake and carry on '
+                      'with this board.',
+            textAlign: TextAlign.center,
+            style: muted,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const ValueKey('extra-life'),
+            onPressed: onExtraLife,
+            child: Text(
+              needsVideo
+                  ? 'Watch a video for an extra life'
+                  : 'Use your extra life',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'One extra life per puzzle',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.textMuted, fontSize: 12),
+          ),
+          if (note != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              note!,
+              key: const ValueKey('extra-life-note'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.text, fontSize: 13, height: 1.35),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('restart-puzzle'),
+                  style: slim,
+                  onPressed: onRestart,
+                  child: label('Restart puzzle'),
+                ),
+              ),
+              if (onNewGame != null) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton(
+                    key: const ValueKey('new-game'),
+                    style: slim,
+                    onPressed: onNewGame,
+                    child: label('New game'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ] else ...[
+          Text(
+            "You've used this puzzle's extra life. Start it again, or try "
+            'a new one.',
+            key: const ValueKey('extra-life-used'),
+            textAlign: TextAlign.center,
+            style: muted,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const ValueKey('restart-puzzle'),
+            onPressed: onRestart,
+            child: const Text('Restart puzzle'),
+          ),
+          if (onNewGame != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton(
+              key: const ValueKey('new-game'),
+              onPressed: onNewGame,
+              child: const Text('New game'),
+            ),
+          ],
+        ],
       ],
     );
   }
