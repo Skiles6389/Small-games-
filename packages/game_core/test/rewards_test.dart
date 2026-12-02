@@ -432,14 +432,21 @@ void main() {
         ),
       );
 
-      expect(await services.earnHint(context), isTrue);
+      expect((await services.earnHint(context)).earned, isTrue);
       expect(ads.rewardedShown, isEmpty, reason: 'no ad for a free hint');
       expect(services.rewards.hints, 0);
 
-      // Out of free hints: now the (fake) ad is what earns the hint.
-      expect(await services.earnHint(context), isTrue);
+      // Out of free hints: now the (fake) video is what earns the hint.
+      expect((await services.earnHint(context)).earned, isTrue);
       expect(ads.rewardedShown, ['hint']);
       expect(services.rewards.hints, 0);
+
+      // A video closed early, or none available, earns nothing.
+      ads.nextRewardedResult = RewardedAdResult.dismissed;
+      expect(await services.earnHint(context), RewardedAdResult.dismissed);
+      ads.nextRewardedResult = RewardedAdResult.unavailable;
+      expect(await services.earnHint(context), RewardedAdResult.unavailable);
+      expect(ads.rewardedShown, ['hint', 'hint', 'hint']);
     });
 
     testWidgets('players without ads keep their free hints', (tester) async {
@@ -455,7 +462,7 @@ void main() {
           },
         ),
       );
-      expect(await services.earnHint(context), isTrue);
+      expect((await services.earnHint(context)).earned, isTrue);
       expect(services.rewards.hints, 1, reason: 'hints are free anyway');
       expect((services.ads as FakeAdService).rewardedShown, isEmpty);
     });
