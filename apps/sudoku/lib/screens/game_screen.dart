@@ -615,8 +615,12 @@ class _GameOverOverlay extends StatelessWidget {
           ),
         ] else ...[
           Text(
-            "You've used this puzzle's extra life. Start it again, or try "
-            'a new one.',
+            // The daily puzzle has no "New game" to point at.
+            onNewGame == null
+                ? "You've used this puzzle's extra life. You can start it "
+                      'again.'
+                : "You've used this puzzle's extra life. Start it again, "
+                      'or try a new one.',
             key: const ValueKey('extra-life-used'),
             textAlign: TextAlign.center,
             style: muted,

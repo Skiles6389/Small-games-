@@ -224,11 +224,16 @@ engine tests inside Chrome:
   row, column and box (switch in Settings, on by default). The new
   **Auto notes** button pencils in every possible number for you. It is free
   and does not count as a hint.
-- **Mistake limit.** Settings → Mistake limit: *Off* or *3 mistakes*. With
-  the limit on, the third mistake ends the game. You can watch a video
-  for an **extra life** (see "Ads" below) or **restart the puzzle**. The
-  choice applies from your next game, so it never ends a game you are
-  already playing.
+- **Mistake limit.** On from the start: the third mistake ends the game,
+  in every mode including the daily puzzle. You can watch a video for an
+  **extra life** (see "Ads" below) or **restart the puzzle**. It can be
+  switched off under Settings → Mistake limit (*Off* or *3 mistakes*).
+  A wrong number stays on the board in red and counts as one mistake;
+  erasing or undoing it does not take the mistake back.
+  The setting applies straight away, also to a game already started.
+  Mistakes made so far count, but switching the limit on never ends a game
+  on the spot: there is always at least one mistake left. Switching it off
+  does not bring back a game that has already ended.
 - **Daily streak calendar.** A month view of the daily puzzles you solved,
   with your current streak, best streak and total. Open it from the calendar
   icon on the home screen, the stats screen, or after a daily win.
@@ -441,7 +446,7 @@ These ready-made pieces can be dropped into the new game too:
 | Color themes | `CalmTheme.build(services.theme.colors)` and `ThemePicker()` in settings |
 | A first-run tutorial | `HowToPlayScreen(pages: [...], onDone: ...)` with `settings.tutorialSeen` |
 | Larger text | `CalmTextScale` in `MaterialApp.builder` (see `apps/sudoku/lib/app.dart`) |
-| A mistake limit setting | `settings.mistakeLimit` (0 means off) |
+| A mistake limit setting | `settings.mistakeLimit` (3 unless the player changes it; 0 means off) |
 
 ---
 

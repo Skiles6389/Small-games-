@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../engine/sudoku_puzzle.dart';
 import '../engine/sudoku_solver.dart';
 
@@ -15,16 +17,20 @@ class _CellSnapshot {
 ///
 /// Notes are stored as bit masks: bit `d` set means "pencil mark d".
 class SudokuGame {
-  SudokuGame(this.puzzle, {this.mistakeLimit = 0})
-    : values = List<int>.of(puzzle.givens),
+  SudokuGame(this.puzzle, {int mistakeLimit = 0})
+    : _mistakeLimit = mistakeLimit,
+      _mistakesAllowed = mistakeLimit,
+      values = List<int>.of(puzzle.givens),
       notes = List<int>.filled(81, 0),
       fixed = [for (final v in puzzle.givens) v != 0];
 
   final SudokuPuzzle puzzle;
 
-  /// How many mistakes end this game (0 = no limit). Chosen when the game
-  /// starts, so changing the setting never ends a game already in progress.
-  final int mistakeLimit;
+  /// How many mistakes end this game (0 = no limit). Follows the player's
+  /// setting; see [setMistakeLimit].
+  int get mistakeLimit => _mistakeLimit;
+  int _mistakeLimit;
+  int _mistakesAllowed;
 
   /// Current digit in every cell (0 = empty).
   final List<int> values;
@@ -58,9 +64,22 @@ class SudokuGame {
     return true;
   }
 
-  /// How many mistakes end the game right now: the limit, plus one for
-  /// each extra life used.
-  int get mistakesAllowed => mistakeLimit + extraLivesUsed;
+  /// How many mistakes end the game right now: normally the limit, plus
+  /// one for each extra life used. 0 when there is no limit.
+  int get mistakesAllowed => _mistakesAllowed;
+
+  /// Switches the limit on, off or to another number part-way through a
+  /// game. Every mistake already made counts, but switching it on never
+  /// ends the game on the spot: there is always at least one mistake left.
+  /// A game that is already over stays over. Returns true if it changed.
+  bool setMistakeLimit(int limit) {
+    if (limit == _mistakeLimit || isFailed) return false;
+    _mistakeLimit = limit;
+    _mistakesAllowed = limit <= 0
+        ? 0
+        : math.max(limit + extraLivesUsed, mistakes + 1);
+    return true;
+  }
 
   /// True once the allowed mistakes are used up. No more moves are accepted
   /// until the player uses an extra life or restarts.
@@ -71,9 +90,8 @@ class SudokuGame {
   bool get canUseExtraLife => isFailed && extraLivesUsed < maxExtraLives;
 
   /// Mistakes still allowed, or null when there is no limit.
-  int? get mistakesLeft => mistakeLimit == 0
-      ? null
-      : (mistakesAllowed - mistakes).clamp(0, mistakeLimit);
+  int? get mistakesLeft =>
+      mistakeLimit == 0 ? null : math.max(0, mistakesAllowed - mistakes);
 
   bool isGiven(int i) => puzzle.givens[i] != 0;
 
@@ -208,12 +226,14 @@ class SudokuGame {
   bool useExtraLife() {
     if (!canUseExtraLife) return false;
     extraLivesUsed++;
+    _mistakesAllowed++;
     return true;
   }
 
   /// Back to the starting numbers: progress, notes, hints, mistakes and the
-  /// clock are all cleared.
-  void restart() {
+  /// clock are all cleared. The new attempt plays by [mistakeLimit] if one
+  /// is given (the player's setting may have changed since the first try).
+  void restart({int? mistakeLimit}) {
     for (var i = 0; i < 81; i++) {
       values[i] = puzzle.givens[i];
       notes[i] = 0;
@@ -225,6 +245,8 @@ class SudokuGame {
     hintsUsed = 0;
     // Starting over is a new attempt, so the extra life is back too.
     extraLivesUsed = 0;
+    _mistakeLimit = mistakeLimit ?? _mistakeLimit;
+    _mistakesAllowed = _mistakeLimit;
   }
 
   _CellSnapshot _snapshot(int i) => _CellSnapshot(i, values[i], notes[i]);
@@ -244,6 +266,7 @@ class SudokuGame {
     'mistakes': mistakes,
     'hints': hintsUsed,
     'limit': mistakeLimit,
+    'allowed': mistakesAllowed,
     'chances': extraLivesUsed,
   };
 
@@ -253,7 +276,8 @@ class SudokuGame {
     if (json == null || json['version'] != 1) return null;
     try {
       // 'limit' and 'chances' are missing in saves made before mistake
-      // limits existed.
+      // limits existed, 'allowed' in saves made before the limit could
+      // change part-way through a game.
       final game = SudokuGame(
         SudokuPuzzle.fromJson(json['puzzle'] as Map<String, dynamic>),
         mistakeLimit: (json['limit'] as int?) ?? 0,
@@ -275,6 +299,8 @@ class SudokuGame {
       game.mistakes = json['mistakes'] as int;
       game.hintsUsed = json['hints'] as int;
       game.extraLivesUsed = (json['chances'] as int?) ?? 0;
+      game._mistakesAllowed =
+          (json['allowed'] as int?) ?? game.mistakeLimit + game.extraLivesUsed;
       return game;
     } on Object {
       return null;
