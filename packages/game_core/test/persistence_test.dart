@@ -134,12 +134,15 @@ void main() {
       expect(reloaded.getBool('custom', defaultValue: false), isTrue);
     });
 
-    test('shared defaults: vibration on, sound off, normal text', () {
+    test('shared defaults: vibration on, sound off, normal text, '
+        '3-mistake limit', () {
       final settings = SettingsController(MemoryStore());
       expect(settings.hapticsEnabled, isTrue);
       expect(settings.soundEnabled, isFalse);
       expect(settings.largerText, isFalse);
-      expect(settings.mistakeLimit, 0);
+      // A player who never opens Settings still plays with the limit.
+      expect(settings.mistakeLimit, 3);
+      expect(SettingsController.defaultMistakeLimit, 3);
       expect(settings.tutorialSeen, isFalse);
     });
 
@@ -180,7 +183,13 @@ void main() {
       final settings = SettingsController(store);
       expect(settings.hapticsEnabled, isTrue);
       expect(settings.soundEnabled, isTrue);
-      expect(settings.mistakeLimit, 0);
+      expect(settings.mistakeLimit, SettingsController.defaultMistakeLimit);
+    });
+
+    test('a player who switched the mistake limit off keeps it off', () async {
+      final store = MemoryStore();
+      await SettingsController(store).setMistakeLimit(0);
+      expect(SettingsController(store).mistakeLimit, 0);
     });
   });
 

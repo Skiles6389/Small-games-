@@ -71,8 +71,13 @@ class SettingsController extends ChangeNotifier {
   bool get largerText => getBool(largerTextKey, defaultValue: false);
   Future<void> setLargerText(bool value) => setBool(largerTextKey, value);
 
-  /// How many mistakes end a game. 0 means no limit.
-  int get mistakeLimit => getInt(mistakeLimitKey, defaultValue: 0);
+  /// The mistake limit for players who have never changed it.
+  static const defaultMistakeLimit = 3;
+
+  /// How many mistakes end a game. 0 means no limit (the player switched
+  /// it off).
+  int get mistakeLimit =>
+      getInt(mistakeLimitKey, defaultValue: defaultMistakeLimit);
   Future<void> setMistakeLimit(int value) => setInt(mistakeLimitKey, value);
 
   /// True once the player has been through the "How to play" cards.
