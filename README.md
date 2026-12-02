@@ -4,9 +4,11 @@ A family of small, calm mobile puzzle games built with [Flutter](https://flutter
 **Sudoku** is the first one. Minesweeper, nonograms, 2048, word puzzles and
 solitaire can follow, reusing the same shared building blocks.
 
-Everything runs offline. There are no accounts, no paid services, no secrets
-and no real ads yet. Ads and purchases are replaced by fake versions behind
-clean interfaces, so the real ones can be plugged in later.
+The games run offline. There are no accounts, no paid services and no
+secrets. On phones the games show ads from Google AdMob (for now only
+Google's harmless **test ads**, which earn nothing). The web playtest shows
+labeled placeholders instead. Purchases are still a fake version behind a
+clean interface, so the real one can be plugged in later.
 
 ---
 
@@ -46,7 +48,7 @@ Small-games-/
 │       ├── lib/src/rewards/        streak milestones, rewards screen, streak counter
 │       ├── lib/src/feedback/       light vibration + soft sound effects
 │       ├── lib/src/widgets/        confetti, results card, tutorial cards, text size
-│       ├── lib/src/monetization/   ad + purchase interfaces (with fakes)
+│       ├── lib/src/monetization/   ads (AdMob on phones, placeholders on web) + purchases
 │       ├── lib/src/random/         random numbers that match on every device
 │       ├── lib/src/services/       bundles all of the above for an app
 │       ├── assets/sounds/          the three sound effects (tiny WAV files)
@@ -172,8 +174,17 @@ puzzle is the same for everyone, and cover gameplay (notes, undo, hints,
 mistake limit, winning), saving and resuming, stats, streaks (missed days,
 freezes, midnight and clock changes), streak rewards (each given exactly
 once), color themes, the calendar, settings, vibration and sound, the
-tutorial, and that every screen still fits small phones with larger text
-switched on.
+tutorial, ads (the extra life, the banner never overlapping the game, the
+consent order), and that every screen still fits small phones with larger
+text switched on.
+
+To check that the phone builds still compile (CI does this too):
+
+```bash
+cd apps/sudoku
+flutter build apk --debug                 # Android
+flutter build ios --debug --no-codesign   # iPhone, on a Mac
+```
 
 To confirm the web version generates the same daily puzzle as phones, run the
 engine tests inside Chrome:
@@ -191,7 +202,7 @@ engine tests inside Chrome:
 - **Gameplay.** Tap a cell and use the number pad. You also get pencil notes,
   undo, erase, highlighting of the same number and of the row/column/box,
   an optional "show mistakes" setting, a timer, pause, and a win screen.
-- **Hints.** A hint reveals one cell, after watching a (fake) rewarded ad.
+- **Hints.** A hint reveals one cell, after watching a rewarded video.
 - **Daily puzzle.** It's the same for everyone on the same date, and it comes
   with a streak counter.
 - **Stats.** You get games played and won, plus best and average times for
@@ -214,8 +225,8 @@ engine tests inside Chrome:
   **Auto notes** button pencils in every possible number for you. It is free
   and does not count as a hint.
 - **Mistake limit.** Settings → Mistake limit: *Off* or *3 mistakes*. With
-  the limit on, the third mistake ends the game. You can take a
-  **second chance** (a fake rewarded ad) or **restart the puzzle**. The
+  the limit on, the third mistake ends the game. You can watch a video
+  for an **extra life** (see "Ads" below) or **restart the puzzle**. The
   choice applies from your next game, so it never ends a game you are
   already playing.
 - **Daily streak calendar.** A month view of the daily puzzles you solved,
@@ -290,31 +301,112 @@ cd packages/game_core
 dart run tool/generate_sounds.dart
 ```
 
-## What's stubbed (fake for now)
+## Ads
 
-| Piece | Interface | Fake used today |
-| --- | --- | --- |
-| Rewarded ads (for hints and the "second chance") | `AdService.showRewarded` | A small "Ad placeholder" dialog that counts down for 2 seconds |
-| Interstitial ads | `AdService.showInterstitial` | Does nothing. It only logs, after every 3rd finished game |
-| Banner ads | `AdService.buildBanner` | A quiet "Banner ad placeholder" strip under the game |
-| "Remove Ads" purchase | `PurchaseService` | "Buying" is free and instant, and is remembered on the device |
+What players see:
 
-All of these live in `packages/game_core/lib/src/monetization/`. Once
-"Remove Ads" is bought, banners and interstitials disappear, and hints and
-second chances no longer need an ad.
+- **A small banner** in its own strip at the top of the game screen. It
+  never covers the board, the number pad or the buttons, and it sits away
+  from the number pad so it is hard to tap by accident. The strip is the
+  right height before the ad arrives, so nothing moves when it appears. If
+  no ad can be loaded, the strip folds away. There is no banner on the home
+  screen, the tutorial, the win screen or in Settings.
+- **An extra life.** When the mistake limit ends a game, the main button is
+  "Watch a video for an extra life". Watching to the end allows one more
+  mistake and the same board carries on. There is **one extra life per
+  puzzle** (the panel says so). If the video is closed early, or none is
+  available, no life is given and the panel says why. "Restart puzzle" and
+  "New game" are always there too. Restarting a puzzle starts it over, with
+  a fresh extra life.
+- **Hints** cost a video too, unless there is a free hint from the daily
+  streak, which is always used first.
+- **A full-screen ad** after every third win, shown when leaving the results
+  screen. Never during a puzzle and never over the celebration.
+- **Remove Ads** (in Settings) switches all of it off: no banner, no
+  full-screen ads, and hints and the extra life need no video.
 
-### Adding real ads or purchases later (outline)
+Where the ads come from:
 
-1. Add the official package, for example `google_mobile_ads` or
-   `in_app_purchase`, to `packages/game_core/pubspec.yaml`.
-2. Create `AdMobAdService implements AdService` (or
-   `StorePurchaseService extends PurchaseService`) next to the fakes.
-3. In `GameServices.create` (`packages/game_core/lib/src/services/game_services.dart`),
-   use the real class instead of the fake one, but only on Android and iOS.
-   Keep the fakes for web and tests.
-4. Add your ad unit IDs and store product IDs. Never commit private keys.
+| Where the game runs | What shows |
+| --- | --- |
+| Android phone, iPhone | Real ads from Google AdMob. **Right now: Google's test ads only** |
+| Web playtest | Labeled placeholders: a "Banner ad placeholder" strip, a "Video ad placeholder" that counts down 5 seconds (with buttons to try "closed early" and "no video"), and a full-screen placeholder |
+| Automated tests | Instant fakes |
 
-No game code needs to change, because games only talk to the interfaces.
+Privacy, on phones:
+
+- At start-up the game asks Google's consent service (UMP) what applies to
+  the player. Where the law requires it (for example the EU and UK), Google's
+  consent form is shown. Settings then gets a "Privacy choices" entry so the
+  answer can be changed later.
+- On iPhones, Apple's "Allow tracking?" prompt is shown once, with a plain
+  explanation.
+- Ads are only personalized when consent is in place and tracking was not
+  refused. Otherwise only non-personalized ads are requested. If consent is
+  required and was not given, no ads are requested at all.
+- None of this delays the game: it starts straight away and ads appear once
+  the questions are answered.
+
+### Ads: what to do before release
+
+Until these steps are done the phone apps only show Google's test ads and
+earn nothing. Everything here is free.
+
+1. **Create an AdMob account** at <https://admob.google.com> with a Google
+   account.
+2. **Add the app twice** in AdMob (*Apps → Add app*): once for Android, once
+   for iOS. You can do this before the app is in a store. Each gets an
+   **app id** (it has a `~` in it).
+3. **Create three ad units for each app**: one *Banner*, one *Interstitial*
+   and one *Rewarded*. Each gets an **ad unit id** (it has a `/` in it).
+4. **Paste the ids** over the test ids in **`apps/sudoku/lib/ad_config.dart`**.
+   That is the one file for all eight ids. The two app ids must also go in
+   `apps/sudoku/android/app/src/main/AndroidManifest.xml` and
+   `apps/sudoku/ios/Runner/Info.plist` (both are marked with a comment).
+   Then delete the test named "for now, only Google's official test ids" in
+   `apps/sudoku/test/ad_config_test.dart` and run `flutter test`: the other
+   tests in that file fail if the three files disagree.
+5. **Set up the consent message** in AdMob under *Privacy & messaging*:
+   create and publish the *European regulations* message (and the *US
+   states* one if you want it). Until a message is published, no consent
+   form can appear, so do this before releasing in Europe. For iPhone you
+   can also add the *IDFA explainer* there.
+6. **Write a privacy policy** (a simple web page) saying the game shows ads
+   through Google AdMob, which uses device identifiers, and link it in both
+   store listings. The stores also ask about this directly: Google Play's
+   *Data safety* form and "contains ads" declaration, and the App Store's
+   *App Privacy* questions (answer that data is used for third-party
+   advertising).
+7. **Publish an `app-ads.txt` file.** AdMob shows you the one line to put in
+   it (*Apps → View all apps → app-ads.txt*). It must be at the top of the
+   developer website named in your store listings, for example
+   `https://yourdomain.com/app-ads.txt`. The playtest link will not do,
+   because it lives in a sub-folder.
+8. **Finish the AdMob payment setup** (address check by post, tax details).
+   AdMob pays out once the balance passes its threshold.
+9. **Decide what "Remove ads" does.** In Settings it is still a free test
+   switch. Before release it has to become a real purchase, or be hidden,
+   or every player can switch ads off for nothing.
+
+Two things to never do: do not tap your own real ads (AdMob closes accounts
+for that), and do not ship with the test ids. To test safely on your own
+phone, put its id in `testDeviceIds` in `ad_config.dart`. Debug builds
+always use test ads, whatever ids are filled in.
+
+### How the ad code is organised
+
+Everything is in `packages/game_core/lib/src/monetization/`, so the next
+game gets it by passing its own `AdConfig` to `GameServices.create`.
+
+| Piece | What it is |
+| --- | --- |
+| `AdService` | The interface games talk to: a banner, a rewarded video, a full-screen ad, privacy choices |
+| `AdMobAdService` | The decisions for real ads: consent first, then tracking, then load; when a video counts as earned; what happens when nothing loads |
+| `GoogleAdsSdk` | The only file that touches Google's SDK. It is left out of web builds |
+| `FakeAdService` | The placeholders for the web and the fakes for tests |
+| `BannerStrip`, `AdBannerSlot` | The reserved strip a banner lives in |
+| `AdConfig`, `AdUnitIds` | The ids, with Google's test ids built in |
+| `PurchaseService` | "Remove Ads". Still fake: "buying" is free and instant |
 
 ---
 
@@ -326,7 +418,10 @@ No game code needs to change, because games only talk to the interfaces.
    `pubspec.yaml`.
 3. In `apps/minesweeper/pubspec.yaml`, add `resolution: workspace`, and add
    `game_core: {path: ../../packages/game_core}` under `dependencies`.
-4. In `main.dart`, call `GameServices.create(gameId: 'minesweeper')` and wrap
+4. In `main.dart`, call `GameServices.create(gameId: 'minesweeper')` (add
+   `adConfig:` with the game's own AdMob ids to get real ads on phones, and
+   copy the AdMob entries from Sudoku's `AndroidManifest.xml` and
+   `Info.plist`) and wrap
    the app in `GameServicesScope` and `CalmTheme.build()`, just like
    `apps/sudoku/lib/main.dart` and `app.dart` do.
 
@@ -335,6 +430,7 @@ These ready-made pieces can be dropped into the new game too:
 
 | Want | Use |
 | --- | --- |
+| Ads | `GameServices.create(gameId: ..., adConfig: ...)`, `AdBannerSlot(placement: ...)` in a `Column` beside the game, `services.earnReward(context, placement: ...)` for a rewarded video |
 | Vibration and sounds | `GameServices.of(context).feedback.play(FeedbackEvent.place)` (also `error`, `complete`, `select`) |
 | A win screen | `CalmConfetti()` on top, `ResultsCard(stats: [...])` for the numbers |
 | A streak calendar | `DailyStreakScreen(today: DateTime.now())` |
