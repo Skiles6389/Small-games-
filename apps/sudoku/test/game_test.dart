@@ -187,7 +187,7 @@ void main() {
       expect(g.conflicts(), isEmpty);
     });
 
-    test('a mistake limit ends the game until a second chance', () {
+    test('a mistake limit ends the game; one extra life per puzzle', () {
       final g = SudokuGame(
         SudokuGenerator.generate(Difficulty.easy, seed: 99),
         mistakeLimit: 3,
@@ -205,20 +205,80 @@ void main() {
       expect(g.isFailed, isTrue);
       expect(g.mistakesLeft, 0);
 
-      g.grantSecondChance();
+      expect(g.canUseExtraLife, isTrue);
+      expect(g.mistakesAllowed, 3);
+
+      // The extra life: one more mistake, same board.
+      final board = g.values.join();
+      expect(g.useExtraLife(), isTrue);
       expect(g.isFailed, isFalse);
       expect(g.mistakesLeft, 1);
-      g.grantSecondChance();
-      expect(g.secondChances, 1, reason: 'only counts when out of mistakes');
+      expect(g.mistakesAllowed, 4);
+      expect(g.mistakes, 3, reason: 'mistakes made are not forgotten');
+      expect(g.values.join(), board, reason: 'nothing on the board changes');
+      expect(g.extraLivesUsed, 1);
+
+      // It can not be used while the game is still going.
+      expect(g.canUseExtraLife, isFalse);
+      expect(g.useExtraLife(), isFalse);
+      expect(g.extraLivesUsed, 1);
 
       final loaded = SudokuGame.fromJson(g.toJson())!;
       expect(loaded.mistakeLimit, 3);
-      expect(loaded.secondChances, 1);
+      expect(loaded.extraLivesUsed, 1);
       expect(loaded.mistakesLeft, 1);
 
+      // The next mistake ends the game for good: no second extra life.
       g.enterDigit(cells[3], wrongDigit(g, cells[3]));
       expect(g.isFailed, isTrue);
-      expect(SudokuGame.fromJson(g.toJson())!.isFailed, isTrue);
+      expect(g.canUseExtraLife, isFalse);
+      expect(g.useExtraLife(), isFalse);
+      expect(g.isFailed, isTrue);
+      expect(g.extraLivesUsed, SudokuGame.maxExtraLives);
+      final over = SudokuGame.fromJson(g.toJson())!;
+      expect(over.isFailed, isTrue);
+      expect(over.canUseExtraLife, isFalse, reason: 'also after a restart');
+
+      // Starting the puzzle again is a fresh attempt, extra life included.
+      g.restart();
+      expect(g.extraLivesUsed, 0);
+      expect(g.mistakesAllowed, 3);
+      for (final i in cells.take(3)) {
+        g.enterDigit(i, wrongDigit(g, i));
+      }
+      expect(g.canUseExtraLife, isTrue);
+    });
+
+    test('there is no extra life without a mistake limit', () {
+      final g = newGame();
+      final i = firstEmpty(g);
+      g.enterDigit(i, wrongDigit(g, i));
+      expect(g.canUseExtraLife, isFalse);
+      expect(g.useExtraLife(), isFalse);
+      expect(g.extraLivesUsed, 0);
+    });
+
+    test('a save from the "second chance" days keeps its extra mistakes', () {
+      // The old version allowed any number of second chances and saved
+      // them under the same key.
+      final g = SudokuGame(
+        SudokuGenerator.generate(Difficulty.easy, seed: 99),
+        mistakeLimit: 3,
+      );
+      final cells = [
+        for (var i = 0; i < 81; i++)
+          if (g.values[i] == 0) i,
+      ];
+      for (final i in cells.take(4)) {
+        g.enterDigit(i, wrongDigit(g, i));
+      }
+      final json = g.toJson()..['chances'] = 2;
+      final loaded = SudokuGame.fromJson(json)!;
+      expect(loaded.mistakesAllowed, 5);
+      expect(loaded.isFailed, isFalse, reason: 'not ended by the update');
+      loaded.enterDigit(cells[4], wrongDigit(loaded, cells[4]));
+      expect(loaded.isFailed, isTrue);
+      expect(loaded.canUseExtraLife, isFalse);
     });
 
     test('without a limit mistakes never end the game', () {
@@ -264,7 +324,7 @@ void main() {
         ..remove('chances');
       final loaded = SudokuGame.fromJson(json)!;
       expect(loaded.mistakeLimit, 0);
-      expect(loaded.secondChances, 0);
+      expect(loaded.extraLivesUsed, 0);
     });
   });
 
@@ -463,7 +523,7 @@ void main() {
       c.dispose();
     });
 
-    test('mistake limit: game over, second chance, then restart', () async {
+    test('mistake limit: game over, extra life, then restart', () async {
       final services = GameServices.inMemory(gameId: 'sudoku');
       await services.settings.setMistakeLimit(3);
       await services.settings.setShowMistakes(false);
@@ -500,16 +560,29 @@ void main() {
       expect(reopened.isFailed, isTrue);
       reopened.dispose();
 
-      c.grantSecondChance();
+      expect(c.canUseExtraLife, isTrue);
+      expect(c.useExtraLife(), isTrue);
       expect(c.isFailed, isFalse);
-      expect(c.isPaused, isFalse);
+      expect(c.isPaused, isFalse, reason: 'the clock runs again');
       expect(c.game.mistakesLeft, 1);
+      expect(c.game.values.join(), filled, reason: 'the same board');
       c.select(i);
       c.input(c.game.solution[i]);
       expect(c.game.values[i], c.game.solution[i]);
 
+      // The extra life is saved with the game.
+      await Future<void>.delayed(Duration.zero);
+      final saved = GameController.resume(services)!;
+      expect(saved.game.extraLivesUsed, 1);
+      saved.dispose();
+
+      // One more mistake and it is over, with no second extra life.
       blunder(c);
       expect(c.isFailed, isTrue);
+      expect(c.canUseExtraLife, isFalse);
+      expect(c.useExtraLife(), isFalse);
+      expect(c.isFailed, isTrue);
+      expect(c.isPaused, isTrue);
       c.game.elapsedSeconds = 75;
       await c.restart();
       expect(c.isFailed, isFalse);

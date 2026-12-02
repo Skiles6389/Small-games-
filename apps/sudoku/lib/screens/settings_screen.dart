@@ -170,7 +170,7 @@ class SettingsScreen extends StatelessWidget {
               title: const Text('Remove ads'),
               subtitle: Text(
                 purchases.adsRemoved
-                    ? 'Thanks! Ads are off and hints are free.'
+                    ? 'Thanks! No ads, and hints and the extra life are free.'
                     : 'Test purchase · ${purchases.removeAdsPrice}',
                 style: TextStyle(color: colors.textMuted),
               ),
@@ -189,6 +189,24 @@ class SettingsScreen extends StatelessWidget {
                   const SnackBar(content: Text('Purchases restored')),
                 );
               },
+            ),
+            // Only shown where the law gives players this choice.
+            ValueListenableBuilder<bool>(
+              valueListenable: services.ads.privacyOptionsRequired,
+              builder: (context, required, _) => required
+                  ? ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                      ),
+                      title: const Text('Privacy choices'),
+                      subtitle: Text(
+                        'Change what you agreed to for ads',
+                        style: TextStyle(color: colors.textMuted),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: services.ads.showPrivacyOptions,
+                    )
+                  : const SizedBox.shrink(),
             ),
             if (purchases is FakePurchaseService && purchases.adsRemoved)
               ListTile(

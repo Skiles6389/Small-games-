@@ -38,7 +38,7 @@ class _WinScreenState extends State<WinScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) GameServices.of(context).onGameFinished(context);
+      if (mounted) GameServices.of(context).onGameFinished();
     });
   }
 
@@ -59,6 +59,20 @@ class _WinScreenState extends State<WinScreen>
   void dispose() {
     _anim.dispose();
     super.dispose();
+  }
+
+  bool _leavingForAd = false;
+
+  /// Leaving the results is the natural break between games, so this is
+  /// where the occasional full-screen ad goes (never over the celebration
+  /// and never in the middle of a puzzle). [go] runs once it is closed, or
+  /// straight away if no ad is due.
+  Future<void> _leave(VoidCallback go) async {
+    if (_leavingForAd) return;
+    _leavingForAd = true;
+    await GameServices.of(context).showInterstitialIfDue(context);
+    _leavingForAd = false;
+    if (mounted) go();
   }
 
   /// Replaces this screen, so "back" from the rewards goes home (where the
@@ -147,10 +161,12 @@ class _WinScreenState extends State<WinScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FilledButton(
-            onPressed: () => openGame(
-              context,
-              GameController.newGame(services, o.difficulty),
-              replace: true,
+            onPressed: () => _leave(
+              () => openGame(
+                context,
+                GameController.newGame(services, o.difficulty),
+                replace: true,
+              ),
             ),
             child: Text('New ${o.difficulty.label} game'),
           ),
@@ -168,7 +184,7 @@ class _WinScreenState extends State<WinScreen>
               ],
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => _leave(() => Navigator.of(context).pop()),
                   child: const Text('Home'),
                 ),
               ),

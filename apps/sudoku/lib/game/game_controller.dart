@@ -62,6 +62,7 @@ class GameController extends ChangeNotifier {
   bool notesMode = false;
   bool _paused = true;
   bool _disposed = false;
+  bool _abandoned = false;
   Timer? _timer;
   GameOutcome? outcome;
 
@@ -254,14 +255,27 @@ class GameController extends ChangeNotifier {
     _afterMove();
   }
 
-  /// Carries on after running out of mistakes, with one more allowed. Call
-  /// after the player has earned it (rewarded ad).
-  void grantSecondChance() {
-    if (!isFailed) return;
-    game.grantSecondChance();
+  /// True if the game is over and this puzzle's one extra life is unused.
+  bool get canUseExtraLife => game.canUseExtraLife;
+
+  /// Carries on with the same board after running out of mistakes, with
+  /// one more mistake allowed. Call after the player has earned it (by
+  /// watching a video). Only works once per puzzle. Returns true if the
+  /// game carried on.
+  bool useExtraLife() {
+    if (!game.useExtraLife()) return false;
     unawaited(save());
     _paused = true;
     resumeTimer();
+    return true;
+  }
+
+  /// Gives this game up for good (the player chose "New game" instead).
+  /// It stops the clock and never saves again, so it can not overwrite the
+  /// game that replaces it in the same save slot.
+  void abandon() {
+    _abandoned = true;
+    _stopTimer();
   }
 
   /// Starts the same puzzle again from the beginning.
@@ -335,7 +349,7 @@ class GameController extends ChangeNotifier {
   }
 
   Future<void> save() async {
-    if (game.isSolved) return;
+    if (game.isSolved || _abandoned) return;
     await _slot.save(game.toJson());
   }
 

@@ -39,8 +39,11 @@ class SudokuGame {
   int mistakes = 0;
   int hintsUsed = 0;
 
-  /// Extra mistakes allowed after running out (one per "second chance").
-  int secondChances = 0;
+  /// How many extra lives one attempt at a puzzle may use.
+  static const maxExtraLives = 1;
+
+  /// Extra lives used so far. Each one allows one more mistake.
+  int extraLivesUsed = 0;
 
   final List<List<_CellSnapshot>> _history = [];
 
@@ -55,15 +58,22 @@ class SudokuGame {
     return true;
   }
 
-  /// True once the mistake limit is used up. No more moves are accepted
-  /// until the player takes a second chance or restarts.
+  /// How many mistakes end the game right now: the limit, plus one for
+  /// each extra life used.
+  int get mistakesAllowed => mistakeLimit + extraLivesUsed;
+
+  /// True once the allowed mistakes are used up. No more moves are accepted
+  /// until the player uses an extra life or restarts.
   bool get isFailed =>
-      mistakeLimit > 0 && !isSolved && mistakes >= mistakeLimit + secondChances;
+      mistakeLimit > 0 && !isSolved && mistakes >= mistakesAllowed;
+
+  /// True if the game is over but the extra life is still unused.
+  bool get canUseExtraLife => isFailed && extraLivesUsed < maxExtraLives;
 
   /// Mistakes still allowed, or null when there is no limit.
   int? get mistakesLeft => mistakeLimit == 0
       ? null
-      : (mistakeLimit + secondChances - mistakes).clamp(0, mistakeLimit);
+      : (mistakesAllowed - mistakes).clamp(0, mistakeLimit);
 
   bool isGiven(int i) => puzzle.givens[i] != 0;
 
@@ -192,10 +202,13 @@ class SudokuGame {
     hintsUsed++;
   }
 
-  /// Allows one more mistake after the limit was reached.
-  void grantSecondChance() {
-    if (!isFailed) return;
-    secondChances = mistakes - mistakeLimit + 1;
+  /// Uses the extra life: one more mistake is allowed and the same board
+  /// carries on. There is only one per attempt, so a second call (or a call
+  /// while the game is not over) does nothing. Returns true if it was used.
+  bool useExtraLife() {
+    if (!canUseExtraLife) return false;
+    extraLivesUsed++;
+    return true;
   }
 
   /// Back to the starting numbers: progress, notes, hints, mistakes and the
@@ -210,7 +223,8 @@ class SudokuGame {
     elapsedSeconds = 0;
     mistakes = 0;
     hintsUsed = 0;
-    secondChances = 0;
+    // Starting over is a new attempt, so the extra life is back too.
+    extraLivesUsed = 0;
   }
 
   _CellSnapshot _snapshot(int i) => _CellSnapshot(i, values[i], notes[i]);
@@ -230,7 +244,7 @@ class SudokuGame {
     'mistakes': mistakes,
     'hints': hintsUsed,
     'limit': mistakeLimit,
-    'chances': secondChances,
+    'chances': extraLivesUsed,
   };
 
   /// Restores a saved game. Undo history is not saved. Returns null if the
@@ -260,7 +274,7 @@ class SudokuGame {
       game.elapsedSeconds = json['elapsed'] as int;
       game.mistakes = json['mistakes'] as int;
       game.hintsUsed = json['hints'] as int;
-      game.secondChances = (json['chances'] as int?) ?? 0;
+      game.extraLivesUsed = (json['chances'] as int?) ?? 0;
       return game;
     } on Object {
       return null;
