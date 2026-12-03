@@ -1,5 +1,13 @@
-# Builds the Sudoku web app and publishes it to GitHub Pages as a playtest
-# link: https://<owner>.github.io/<repo>/ (here: https://skiles6389.github.io/Small-games-/)
+# Builds the web versions of the games and publishes them to GitHub Pages
+# as playtest links:
+#
+#   Sudoku:     https://<owner>.github.io/<repo>/
+#               (here: https://skiles6389.github.io/Small-games-/)
+#   Minefield:  https://<owner>.github.io/<repo>/minesweeper/
+#               (here: https://skiles6389.github.io/Small-games-/minesweeper/)
+#
+# Sudoku stays at the address it has always had. Each further game gets a
+# folder of its own next to it.
 #
 # One-time setup by the repo owner: Settings -> Pages -> Build and deployment
 # -> Source: "GitHub Actions".
@@ -40,10 +48,28 @@ jobs:
           flutter build web --release
           --base-href "/${{ github.event.repository.name }}/"
           --web-content-hash
+      - name: Build Minefield for the web
+        working-directory: apps/minesweeper
+        # One folder further down, so its assets load from
+        # "/<repo>/minesweeper/".
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/minesweeper/"
+          --web-content-hash
+      - name: Put the games together
+        # Sudoku at the top, exactly as before; Minefield in its folder.
+        run: |
+          mkdir site
+          cp -r apps/sudoku/build/web/. site/
+          cp -r apps/minesweeper/build/web site/minesweeper
+          test -f site/index.html
+          test -f site/minesweeper/index.html
+          grep -q '<base href="/${{ github.event.repository.name }}/">' site/index.html
+          grep -q '<base href="/${{ github.event.repository.name }}/minesweeper/">' site/minesweeper/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: apps/sudoku/build/web
+          path: site
 
   deploy:
     needs: build
