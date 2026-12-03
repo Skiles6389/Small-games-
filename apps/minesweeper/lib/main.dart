@@ -1,0 +1,22 @@
+import 'package:flutter/services.dart';
+import 'package:game_core/game_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'ad_config.dart';
+import 'app.dart';
+import 'engine/board_generator.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Phones stay in portrait. Browsers ignore this.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // Phones get real (for now: test) AdMob ads; the web gets placeholders.
+  final services = await GameServices.create(
+    gameId: MineBoardGenerator.gameId,
+    // In a browser this game is served from the same site as Sudoku, so it
+    // keeps its settings under its own name instead of sharing Sudoku's.
+    ownSettings: true,
+    adConfig: minefieldAdConfig,
+  );
+  runApp(MinefieldApp(services: services));
+}

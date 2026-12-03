@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    Replaced by `flutter build web --base-href ...`. The GitHub Pages workflow
+    sets it to "/<repo-name>/minesweeper/" so assets load from the right
+    folder.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="description" content="A calm, dark-mode minesweeper at sea. Mark every mine and keep the ship safe.">
+
+  <!--
+    Lay the app out edge to edge on phones (notches, home indicator). The app
+    keeps its content clear of them with SafeArea.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0D1626">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Add to Home Screen (iOS + Android) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Minefield">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <title>Minefield: Naval Sweep</title>
+
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #0D1626;
+      overscroll-behavior: none;
+    }
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: #0D1626;
+      color: #8D9AB4;
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 300ms ease-out;
+    }
+    #splash.hidden { opacity: 0; pointer-events: none; }
+    #splash .sonar {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      border: 1.5px solid #26375A;
+    }
+    #splash .sonar::before,
+    #splash .sonar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      border-radius: 50%;
+    }
+    /* The ship: a small dot in the middle. */
+    #splash .sonar::before {
+      width: 10px;
+      height: 10px;
+      background: #ECE8E1;
+    }
+    /* The ping: a ring that grows and fades. */
+    #splash .sonar::after {
+      width: 100%;
+      height: 100%;
+      border: 1.5px solid #7FCFC4;
+      animation: ping 1.8s ease-out infinite;
+    }
+    @keyframes ping {
+      from { transform: scale(0.15); opacity: 0.9; }
+      to { transform: scale(1); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Shown while the game downloads; removed by flutter_bootstrap.js. -->
+  <div id="splash" aria-label="Loading Minefield">
+    <div class="sonar"></div>
+    <div>Loading Minefield…</div>
+  </div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
