@@ -126,6 +126,11 @@ class _MinefieldBoardState extends State<MinefieldBoard>
   double _mineStampSize = 0;
   int _mineStampPalette = 0;
 
+  /// The ship drawn once, afloat (with or without her repair plate) and
+  /// wrecked, so that bobbing costs one picture a frame.
+  final Map<(bool, bool), ui.Image> _shipStamps = {};
+  double _shipStampWidth = 0;
+
   /// Counts the seconds the sea has been moving (0 while it is still).
   late final SeaClock _sea = SeaClock(this);
   ValueNotifier<double> get _time => _sea.time;
@@ -190,6 +195,7 @@ class _MinefieldBoardState extends State<MinefieldBoard>
     _seaPicture?.dispose();
     _seaVersion.dispose();
     _dropMineStamps();
+    _dropShipStamps();
     _sea.dispose();
     _reveal.dispose();
     _pulse.dispose();
@@ -260,6 +266,45 @@ class _MinefieldBoardState extends State<MinefieldBoard>
       final picture = recorder.endRecording();
       final pixels = (extent * pixelRatio).ceil();
       final image = picture.toImageSync(pixels, pixels);
+      picture.dispose();
+      return image;
+    }();
+  }
+
+  void _dropShipStamps() {
+    for (final stamp in _shipStamps.values) {
+      stamp.dispose();
+    }
+    _shipStamps.clear();
+  }
+
+  /// The ship (all but her radar and lights) as a ready-made picture,
+  /// [size] logical pixels.
+  ui.Image _shipStamp(
+    NavalPalette p,
+    Size size,
+    double pixelRatio, {
+    required bool patched,
+    required bool wrecked,
+  }) {
+    if (_shipStampWidth != size.width * pixelRatio) {
+      _dropShipStamps();
+      _shipStampWidth = size.width * pixelRatio;
+    }
+    return _shipStamps[(patched, wrecked)] ??= () {
+      final recorder = ui.PictureRecorder();
+      NavalArt.paintShipStill(
+        Canvas(recorder)..scale(pixelRatio),
+        Offset.zero & size,
+        p,
+        patched: patched,
+        wrecked: wrecked,
+      );
+      final picture = recorder.endRecording();
+      final image = picture.toImageSync(
+        (size.width * pixelRatio).ceil(),
+        (size.height * pixelRatio).ceil(),
+      );
       picture.dispose();
       return image;
     }();
@@ -954,14 +999,35 @@ class _LifePainter extends CustomPainter with _BoardGeometry {
         : Curves.easeInOutCubic.transform(
             ((allClear - 0.12) / 0.88).clamp(0.0, 1.0),
           );
+    // (A sea that can be zoomed is drawn fresh, so that she stays sharp.)
+    final stamped = state.widget.keepSeaAsPicture;
+    final patched = game.extraLivesUsed > 0;
     NavalArt.paintShip(
       canvas,
       ship,
       p,
       time: time,
       damage: damage,
-      patched: game.extraLivesUsed > 0,
+      patched: patched,
       sail: game.isWon ? sail : 0,
+      still: stamped && damage <= 0
+          ? state._shipStamp(
+              p,
+              ship.size,
+              pixelRatio,
+              patched: patched,
+              wrecked: false,
+            )
+          : null,
+      wreck: stamped && damage >= 1
+          ? state._shipStamp(
+              p,
+              ship.size,
+              pixelRatio,
+              patched: false,
+              wrecked: true,
+            )
+          : null,
     );
 
     // ---- The field going up -------------------------------------------------

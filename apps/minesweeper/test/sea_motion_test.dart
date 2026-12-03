@@ -125,6 +125,23 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('the ship bobs as a ready-made picture, not drawn afresh on '
+      'every frame', (tester) async {
+    await openGame(tester);
+    final before = NavalArt.shipsDrawnInFull;
+    await let(tester, 3);
+    expect(moving(tester), isTrue);
+    expect(NavalArt.shipsDrawnInFull, before, reason: 'thirty frames at sea');
+
+    // Through the explosion she is drawn in full only while she breaks
+    // up (a few frames), and once more for the picture of the wreck.
+    await tester.tapAt(cellOnScreen(tester, minesOf(ringBoard()).first));
+    await let(tester, 3);
+    expect(find.text('The ship is lost'), findsOneWidget);
+    expect(NavalArt.shipsDrawnInFull - before, inInclusiveRange(1, 8));
+    await closeApp(tester);
+  });
+
   testWidgets('with Reduce motion on, the sea is still', (tester) async {
     await openGame(tester, reduceMotion: true);
     expect(moving(tester), isFalse);

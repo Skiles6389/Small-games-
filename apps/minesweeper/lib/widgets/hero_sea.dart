@@ -196,7 +196,7 @@ class _HeroPainter extends CustomPainter {
 
     // ---- Sonar reaching down from the keel ---------------------------------
     final bob = t == 0 ? 0.0 : math.sin(t * 1.2) * 1.4;
-    final keel = Offset(w * 0.4, sea + h * 0.045 + bob);
+    final keel = Offset(w * 0.42, sea + h * 0.03 + bob);
     final sonar = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
@@ -250,9 +250,9 @@ class _HeroPainter extends CustomPainter {
     // ---- The warship, side on ------------------------------------------------
     canvas.save();
     canvas.translate(0, bob);
-    canvas.translate(w * 0.4, sea);
+    canvas.translate(w * 0.42, sea);
     canvas.rotate(t == 0 ? 0 : math.sin(t * 0.9) * 0.008);
-    _paintShip(canvas, w * 0.6, h, t);
+    _paintShip(canvas, w * 0.66, h, t);
     canvas.restore();
 
     // Signal flares over the ship.
@@ -267,7 +267,7 @@ class _HeroPainter extends CustomPainter {
         final life = t == 0 ? 0.56 : (t * 0.36 + k * 0.37) % 1.25;
         NavalArt.paintFlare(
           canvas,
-          Offset(w * 0.42, sea - h * 0.2),
+          Offset(w * 0.44, sea - h * 0.2),
           Offset(w * x, h * height),
           h * 0.26,
           colors[k],
@@ -343,186 +343,386 @@ class _HeroPainter extends CustomPainter {
   }
 
   /// The ship from the side, drawn around (0, 0) at the middle of her
-  /// waterline, [length] long, bow to the right.
+  /// waterline, [length] long, bow to the right: a destroyer with a raked
+  /// stem, a gun on the foredeck, a stepped superstructure, an enclosed
+  /// mast, two funnels and a flight deck aft.
   void _paintShip(Canvas canvas, double length, double h, double t) {
     final l = length;
     final u = h * 0.01; // one hundredth of the picture's height
     Paint fill(Color c) => Paint()..color = c;
+    Paint stroke(Color c, double width) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = u * width
+      ..strokeCap = StrokeCap.round;
+    // Along the ship as a share of her length (bow at +0.5) and up from
+    // the waterline in hundredths of the picture's height.
+    Offset at(double along, double up) => Offset(l * along, -u * up);
+    Path shape(List<(double, double)> points) {
+      final path = Path()..moveTo(l * points.first.$1, -u * points.first.$2);
+      for (final (along, up) in points.skip(1)) {
+        path.lineTo(l * along, -u * up);
+      }
+      return path..close();
+    }
 
-    // The hull: a raked bow, a long sheer, a squared stern.
-    final hull = Path()
-      ..moveTo(-l * 0.5, -u * 7.5)
-      ..lineTo(l * 0.37, -u * 8.5)
-      ..lineTo(l * 0.52, -u * 12)
-      ..lineTo(l * 0.44, u * 5)
-      ..lineTo(-l * 0.47, u * 5)
+    // The deck is level from the stern to amidships, then sweeps up to
+    // the bow.
+    double deck(double along) {
+      if (along <= 0.05) return 7;
+      final rise = (along - 0.05) / 0.45;
+      return 7 + 4.2 * rise * rise;
+    }
+
+    // ---- Her shadow on the water --------------------------------------------
+    canvas.drawOval(
+      Rect.fromCenter(center: at(-0.02, -2.2), width: l * 0.98, height: u * 5),
+      fill(p.abyss.withValues(alpha: 0.4)),
+    );
+
+    // ---- The hull ------------------------------------------------------------
+    final hull = Path()..moveTo(-l * 0.5, -u * 7);
+    for (var along = 0.05; along < 0.5; along += 0.05) {
+      hull.lineTo(l * along, -u * deck(along));
+    }
+    hull
+      ..lineTo(l * 0.5, -u * deck(0.5))
+      // The stem rakes aft and flares out towards the deck.
+      ..quadraticBezierTo(l * 0.47, -u * 5, l * 0.455, 0)
+      ..lineTo(l * 0.447, u * 2.6)
+      ..lineTo(-l * 0.474, u * 2.6)
+      ..lineTo(-l * 0.487, 0)
       ..close();
     canvas.drawPath(
       hull,
       Paint()
-        ..shader = ui.Gradient.linear(Offset(0, -u * 12), Offset(0, u * 5), [
+        ..shader = ui.Gradient.linear(Offset(0, -u * 11), Offset(0, u), [
           p.hullLight,
           p.hullDark,
         ]),
     );
-    // Below the waterline she is in shadow.
+    canvas.save();
+    canvas.clipPath(hull);
+    // Seams between the hull plates.
+    final seam = stroke(p.hullEdge.withValues(alpha: 0.2), 0.3);
+    for (var along = -0.43; along < 0.46; along += 0.062) {
+      canvas.drawLine(at(along, 11.5), at(along, 0), seam);
+    }
+    // The knuckle where the flare of the bow begins: light above it,
+    // a little shade below.
+    final knuckle = Path()..moveTo(l * 0.02, -u * 4.6);
+    for (var along = 0.1; along <= 0.51; along += 0.05) {
+      knuckle.lineTo(l * along, -u * (deck(along) - 2.6));
+    }
     canvas.drawPath(
-      Path()
-        ..moveTo(-l * 0.49, 0)
-        ..lineTo(l * 0.465, 0)
-        ..lineTo(l * 0.44, u * 5)
-        ..lineTo(-l * 0.47, u * 5)
-        ..close(),
-      fill(p.hullEdge.withValues(alpha: 0.75)),
+      knuckle.shift(Offset(0, u * 0.55)),
+      stroke(p.hullEdge.withValues(alpha: 0.3), 0.5),
     );
-    // Portholes.
-    for (var k = 0; k < 9; k++) {
-      canvas.drawCircle(
-        Offset(-l * 0.4 + k * l * 0.09, -u * 4),
-        u * 0.75,
-        fill(p.lamp.withValues(alpha: 0.85)),
-      );
+    canvas.drawPath(knuckle, stroke(p.hullLight.withValues(alpha: 0.7), 0.4));
+    // The black band at the waterline, and red paint below it, seen
+    // through the water.
+    canvas.drawRect(
+      Rect.fromLTRB(-l * 0.5, -u * 1.5, l * 0.5, 0),
+      fill(p.bootTop),
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(-l * 0.5, 0, l * 0.5, u * 5),
+      fill(p.antifoul),
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(-l * 0.5, 0, l * 0.5, u * 5),
+      fill(p.abyss.withValues(alpha: 0.62)),
+    );
+    canvas.restore();
+    // Her number on the bow, and the anchor in its recess.
+    NavalArt.paintHullNumber(
+      canvas,
+      at(0.328, 7.2) + Offset(u * 0.25, u * 0.25),
+      u * 3.5,
+      stroke(p.hullEdge.withValues(alpha: 0.55), 0.6),
+    );
+    NavalArt.paintHullNumber(
+      canvas,
+      at(0.328, 7.2),
+      u * 3.5,
+      stroke(p.marking, 0.6),
+    );
+    canvas.drawCircle(at(0.452, 6.6), u * 0.65, fill(p.hullEdge));
+    canvas.drawLine(at(0.452, 6.6), at(0.449, 4.9), stroke(p.hullEdge, 0.5));
+
+    // ---- Rails, and the staffs at bow and stern --------------------------------
+    final rail = stroke(p.hullLight.withValues(alpha: 0.6), 0.3);
+    void railing(double from, double to) {
+      final top = Path()..moveTo(l * from, -u * (deck(from) + 1.5));
+      for (var along = from; along <= to + 0.001; along += 0.022) {
+        top.lineTo(l * along, -u * (deck(along) + 1.5));
+        canvas.drawLine(
+          at(along, deck(along)),
+          at(along, deck(along) + 1.5),
+          rail,
+        );
+      }
+      canvas.drawPath(top, rail);
     }
 
-    // The deckhouse and the bridge, with lit windows.
-    RRect block(double left, double right, double top, double bottom) =>
-        RRect.fromLTRBAndCorners(
-          l * left,
-          -u * top,
-          l * right,
-          -u * bottom,
-          topLeft: Radius.circular(u * 1.2),
-          topRight: Radius.circular(u * 1.2),
-        );
-    canvas.drawRRect(block(-0.24, 0.2, 13.5, 7.9), fill(p.house));
-    canvas.drawRRect(block(-0.02, 0.17, 19.5, 13.3), fill(p.houseTop));
-    canvas.drawRRect(block(0.0, 0.15, 22.5, 19.3), fill(p.house));
-    canvas.drawRect(
-      Rect.fromLTRB(l * 0.035, -u * 18.2, l * 0.165, -u * 16.2),
+    railing(-0.495, -0.335);
+    railing(0.385, 0.495);
+    canvas.drawLine(
+      at(0.494, deck(0.494)),
+      at(0.494, deck(0.494) + 3.2),
+      stroke(p.hullLight, 0.4),
+    );
+    canvas.drawLine(at(-0.49, 7), at(-0.49, 13.5), stroke(p.hullLight, 0.5));
+    final wave = t == 0 ? 0.0 : math.sin(t * 4) * 0.9;
+    canvas.drawPath(
+      shape([(-0.49, 13.5), (-0.56, 12.2 - wave), (-0.49, 10.6)]),
+      fill(p.pennant),
+    );
+
+    // ---- The gun on the foredeck, and the missile hatches abaft it -----------
+    final gunDeck = deck(0.338);
+    final muzzle =
+        at(0.35, gunDeck + 2.5) + Offset.fromDirection(-0.17, l * 0.09);
+    canvas.drawLine(at(0.35, gunDeck + 2.5), muzzle, stroke(p.gun, 0.8));
+    canvas.drawPath(
+      shape([
+        (0.372, gunDeck),
+        (0.36, gunDeck + 2.6),
+        (0.348, gunDeck + 3.7),
+        (0.318, gunDeck + 3.7),
+        (0.304, gunDeck),
+      ]),
+      fill(p.houseTop),
+    );
+    canvas.drawPath(
+      shape([
+        (0.372, gunDeck),
+        (0.36, gunDeck + 2.6),
+        (0.31, gunDeck + 2.6),
+        (0.304, gunDeck),
+      ]),
+      fill(p.house),
+    );
+    canvas.drawPath(
+      shape([
+        (0.286, deck(0.286)),
+        (0.286, deck(0.286) + 1.2),
+        (0.226, deck(0.226) + 1.4),
+        (0.226, deck(0.226)),
+      ]),
+      fill(Color.lerp(p.house, p.hullDark, 0.4)!),
+    );
+
+    // ---- Forward superstructure: three levels with sloping faces -------------
+    final shadeSide = Color.lerp(p.house, p.hullDark, 0.3)!;
+    canvas.drawPath(
+      shape([(0.212, deck(0.212)), (0.196, 13.2), (-0.03, 13.2), (-0.03, 7)]),
+      fill(p.house),
+    );
+    // The low deckhouse amidships, and the hangar aft of it.
+    canvas.drawPath(
+      shape([(-0.03, 7), (-0.03, 11), (-0.15, 11), (-0.15, 7)]),
+      fill(shadeSide),
+    );
+    canvas.drawPath(
+      shape([(-0.15, 7), (-0.15, 13), (-0.305, 13), (-0.322, 7)]),
+      fill(p.house),
+    );
+    canvas.drawLine(
+      at(-0.15, 13),
+      at(-0.305, 13),
+      stroke(p.houseTop.withValues(alpha: 0.9), 0.5),
+    );
+    // The bridge, with its row of lit windows.
+    canvas.drawPath(
+      shape([(0.18, 13.2), (0.166, 17.6), (0.0, 17.6), (-0.006, 13.2)]),
+      fill(p.houseTop),
+    );
+    canvas.drawPath(
+      shape([(0.1712, 15.4), (0.1672, 16.7), (0.062, 16.7), (0.062, 15.4)]),
       fill(p.glass),
     );
-    for (var k = 0; k < 4; k++) {
+    for (var k = 0; k < 5; k++) {
       canvas.drawRect(
-        Rect.fromLTWH(-l * 0.2 + k * l * 0.05, -u * 11.6, l * 0.025, u * 1.6),
-        fill(p.lamp.withValues(alpha: 0.75)),
+        Rect.fromLTRB(
+          l * (0.068 + k * 0.02),
+          -u * 16.45,
+          l * (0.081 + k * 0.02),
+          -u * 15.65,
+        ),
+        fill(p.lamp.withValues(alpha: 0.8)),
       );
     }
-    // The funnel, raked aft, with a thread of smoke.
+    // The radar house above the bridge, with a flat aerial on its face
+    // and a dome on its roof.
     canvas.drawPath(
-      Path()
-        ..moveTo(-l * 0.13, -u * 13.3)
-        ..lineTo(-l * 0.15, -u * 21.5)
-        ..lineTo(-l * 0.085, -u * 21.5)
-        ..lineTo(-l * 0.055, -u * 13.3)
-        ..close(),
-      fill(p.gun),
+      shape([(0.142, 17.6), (0.128, 21), (0.034, 21), (0.03, 17.6)]),
+      fill(p.house),
     );
-    canvas.drawRect(
-      Rect.fromLTRB(-l * 0.152, -u * 21.5, -l * 0.083, -u * 19.8),
-      fill(p.funnel),
+    canvas.drawPath(
+      shape([(0.127, 18.3), (0.119, 20.3), (0.094, 20.3), (0.094, 18.3)]),
+      fill(p.houseTop),
     );
+    canvas.drawCircle(at(0.116, 22), u * 1.35, fill(p.radome));
+
+    // ---- Funnels, raked aft, with dark caps and a little haze ---------------
+    for (final (fore, aft, base, top) in const [
+      (-0.035, -0.092, 11.0, 19.6),
+      (-0.172, -0.222, 13.0, 18.4),
+    ]) {
+      canvas.drawPath(
+        shape([
+          (fore, base),
+          (fore - 0.014, top),
+          (aft - 0.006, top),
+          (aft, base),
+        ]),
+        fill(p.gun),
+      );
+      canvas.drawPath(
+        shape([
+          (fore - 0.012, top - 1.5),
+          (fore - 0.014, top),
+          (aft - 0.006, top),
+          (aft - 0.005, top - 1.5),
+        ]),
+        fill(p.funnel),
+      );
+    }
     for (var k = 0; k < 3; k++) {
       final life = t == 0 ? 0.3 + k * 0.25 : (t * 0.22 + k / 3) % 1;
       canvas.drawCircle(
-        Offset(-l * (0.118 + 0.16 * life), -u * (22.5 + 9 * life)),
-        u * (1.4 + 3.2 * life),
-        fill(p.smoke.withValues(alpha: 0.42 * math.sin(math.pi * life))),
+        at(-0.075 - 0.15 * life, 20.5 + 8 * life),
+        u * (1.3 + 3 * life),
+        fill(p.smoke.withValues(alpha: 0.2 * math.sin(math.pi * life))),
       );
     }
 
-    // The mast, its yard, and the radar turning on top.
-    final steel = Paint()
-      ..color = p.hullLight
-      ..strokeWidth = u * 0.9
-      ..strokeCap = StrokeCap.round;
+    // ---- A boat under its davit, amidships ------------------------------------
+    canvas.drawLine(at(-0.103, 11), at(-0.103, 12.4), stroke(p.hullLight, 0.4));
     canvas.drawLine(
-      Offset(l * 0.075, -u * 22.5),
-      Offset(l * 0.075, -u * 33),
-      steel,
+      at(-0.103, 12.4),
+      at(-0.128, 12.4),
+      stroke(p.hullLight, 0.4),
     );
     canvas.drawLine(
-      Offset(l * 0.035, -u * 28.5),
-      Offset(l * 0.115, -u * 28.5),
-      steel,
+      at(-0.126, 12.4),
+      at(-0.126, 10.2),
+      stroke(p.hullLight, 0.25),
     );
+    canvas.drawPath(
+      shape([(-0.1, 10.2), (-0.106, 8.7), (-0.146, 8.7), (-0.149, 10.2)]),
+      fill(p.boat),
+    );
+
+    // ---- A defence gun under its white dome, on the hangar roof ---------------
+    canvas.drawLine(
+      at(-0.284, 14.6),
+      at(-0.284, 14.6) + Offset.fromDirection(math.pi + 0.35, l * 0.03),
+      stroke(p.gun, 0.5),
+    );
+    canvas.drawRect(
+      Rect.fromLTRB(-l * 0.294, -u * 14.2, -l * 0.274, -u * 13),
+      fill(p.gun),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(-l * 0.293, -u * 17.2, -l * 0.275, -u * 14),
+        Radius.circular(l * 0.009),
+      ),
+      fill(p.radome),
+    );
+
+    // ---- The mast: enclosed, tapering, with yards, aerials and radars --------
+    canvas.drawPath(
+      shape([(0.096, 21), (0.084, 30.5), (0.068, 30.5), (0.052, 21)]),
+      fill(shadeSide),
+    );
+    final spar = stroke(p.hullLight, 0.45);
+    canvas.drawLine(at(0.034, 26), at(0.118, 26), spar);
+    canvas.drawLine(at(0.05, 28.8), at(0.102, 28.8), spar);
+    final whip = stroke(p.hullLight.withValues(alpha: 0.8), 0.25);
+    for (final along in const [0.036, 0.116]) {
+      canvas.drawLine(at(along, 26), at(along, 29.2), whip);
+    }
+    canvas.drawLine(at(0.012, 17.6), at(-0.012, 24.5), whip);
+    canvas.drawLine(at(-0.16, 13), at(-0.168, 18.6), whip);
+    canvas.drawLine(at(0.076, 30.5), at(0.076, 34.2), spar);
     // Seen from the side a turning radar looks as if it widens and narrows.
     final turn = t == 0 ? 0.8 : math.cos(t * 1.5).abs();
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromCenter(
-          center: Offset(l * 0.075, -u * 34),
-          width: l * 0.085 * (0.25 + 0.75 * turn),
-          height: u * 2.2,
+          center: at(0.076, 32),
+          width: l * 0.075 * (0.25 + 0.75 * turn),
+          height: u * 1.9,
         ),
         Radius.circular(u),
       ),
+      fill(p.marking),
+    );
+    canvas.drawRect(
+      Rect.fromCenter(center: at(0.104, 24), width: l * 0.022, height: u * 1.3),
       fill(p.houseTop),
     );
+    // Lights: one at the masthead that blinks, a steaming light, and one
+    // at the stern.
     final blink = t == 0 ? 1.0 : (math.sin(t * 2.4) > 0.2 ? 1.0 : 0.25);
     canvas.drawCircle(
-      Offset(l * 0.075, -u * 36.2),
-      u * 1.1,
+      at(0.076, 35),
+      u * 0.95,
       fill(p.portLight.withValues(alpha: blink)),
     );
+    canvas.drawCircle(at(0.099, 27.2), u * 0.6, fill(p.lamp));
+    canvas.drawCircle(at(-0.478, 8), u * 0.55, fill(p.lamp));
 
-    // Gun turrets fore and aft, barrels raised.
-    for (final (x, direction, size) in const [
-      (0.3, 1.0, 1.0),
-      (-0.36, -1.0, 0.85),
-    ]) {
-      final base = Offset(l * x, -u * 8);
-      canvas.save();
-      canvas.translate(base.dx, base.dy - u * 2.2 * size);
-      canvas.rotate(-direction * 0.2);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            direction > 0 ? 0 : -l * 0.13 * size,
-            -u * 0.8,
-            l * 0.13 * size,
-            u * 1.6,
-          ),
-          Radius.circular(u * 0.6),
-        ),
-        fill(p.gun),
-      );
-      canvas.restore();
-      canvas.drawRRect(
-        RRect.fromRectAndCorners(
-          Rect.fromCenter(
-            center: base - Offset(0, u * 2.2 * size),
-            width: l * 0.085 * size,
-            height: u * 4.6 * size,
-          ),
-          topLeft: Radius.circular(u * 2),
-          topRight: Radius.circular(u * 2),
-        ),
-        fill(p.houseTop),
-      );
-    }
-
-    // The ensign staff at the stern, with a pennant.
-    canvas.drawLine(
-      Offset(-l * 0.475, -u * 7.5),
-      Offset(-l * 0.475, -u * 15),
-      steel..strokeWidth = u * 0.7,
-    );
-    final wave = t == 0 ? 0.0 : math.sin(t * 4) * u * 0.9;
+    // ---- White water: the bow wave, the wash along her side, the wake --------
+    final lap = t == 0 ? 0.0 : math.sin(t * 2.1) * 0.5;
     canvas.drawPath(
       Path()
-        ..moveTo(-l * 0.475, -u * 15)
-        ..lineTo(-l * 0.56, -u * 13.4 + wave)
-        ..lineTo(-l * 0.475, -u * 11.6)
+        ..moveTo(l * 0.46, u * 0.6)
+        ..quadraticBezierTo(
+          l * 0.482,
+          -u * (2.2 + lap),
+          l * 0.468,
+          -u * (3.5 + lap),
+        )
+        ..quadraticBezierTo(
+          l * 0.452,
+          -u * 1.6,
+          l * 0.4,
+          -u * (0.9 + lap * 0.4),
+        )
+        ..quadraticBezierTo(l * 0.33, -u * 0.2, l * 0.2, u * 0.5)
+        ..lineTo(l * 0.38, u * 1.1)
         ..close(),
-      fill(p.pennant),
+      fill(p.foam.withValues(alpha: 0.88)),
     );
-
-    // Foam where the bow meets the water.
-    for (final (x, r) in const [(0.47, 2.2), (0.5, 1.6), (0.44, 1.5)]) {
+    for (final (along, up, r) in const [
+      (0.487, 1.2, 0.9),
+      (0.478, 4.3, 0.6),
+      (0.494, 2.8, 0.5),
+    ]) {
       canvas.drawCircle(
-        Offset(l * x, u * 0.3),
+        at(along, up + lap),
         u * r,
         fill(p.foam.withValues(alpha: 0.7)),
+      );
+    }
+    canvas.drawPath(
+      shape([(0.3, 0.3), (-0.48, -0.1), (-0.48, -0.9), (0.3, -0.7)]),
+      fill(p.foam.withValues(alpha: 0.28)),
+    );
+    canvas.drawPath(
+      shape([(-0.47, 0.5), (-0.8, -0.3), (-0.8, -1.2), (-0.47, -1.6)]),
+      fill(p.foam.withValues(alpha: 0.4)),
+    );
+    for (var k = 0; k < 4; k++) {
+      final life = t == 0 ? 0.25 + k * 0.2 : (t * 0.4 + k / 4) % 1;
+      canvas.drawCircle(
+        at(-0.49 - 0.1 * life, -0.3),
+        u * (1.1 + 1.2 * life),
+        fill(p.foam.withValues(alpha: 0.6 * math.sin(math.pi * life))),
       );
     }
   }
