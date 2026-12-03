@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../monetization/ad_service.dart';
@@ -22,13 +23,25 @@ class BoardCover extends StatelessWidget {
 
 /// The card a [BoardCover] shows: a title and a few buttons, centered.
 class OverlayPanel extends StatelessWidget {
-  const OverlayPanel({super.key, required this.children});
+  const OverlayPanel({super.key, required this.children, this.picture});
 
   final List<Widget> children;
+
+  /// A small picture above everything else. It is a nicety: it is only
+  /// shown where the panel has room left over for the whole of it, so it
+  /// never pushes a button out of view.
+  final Widget? picture;
+
+  /// Marks the place of the [picture] (which has no height when there is
+  /// no room for it).
+  static const pictureKey = ValueKey('overlay-picture');
+
+  static const _verticalPadding = 16.0;
 
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
+    final picture = this.picture;
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -37,11 +50,114 @@ class OverlayPanel extends StatelessWidget {
       ),
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
-      ),
+      child: picture == null
+          ? SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: _verticalPadding),
+              child: Column(mainAxisSize: MainAxisSize.min, children: children),
+            )
+          : LayoutBuilder(
+              // The column is as tall as the panel (or as its own
+              // contents, if those are taller and have to scroll), and
+              // the picture gets whatever height the rest leaves over.
+              builder: (context, box) => SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: _verticalPadding),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: box.maxHeight.isFinite
+                        ? (box.maxHeight - 2 * _verticalPadding).clamp(
+                            0.0,
+                            double.infinity,
+                          )
+                        : 0,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: _OnlyIfRoom(
+                            key: pictureKey,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: picture,
+                            ),
+                          ),
+                        ),
+                        ...children,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
     );
+  }
+}
+
+/// Shows its child at its natural height if that fits in the height it is
+/// offered, and not at all otherwise. It asks for no height of its own.
+class _OnlyIfRoom extends SingleChildRenderObjectWidget {
+  const _OnlyIfRoom({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderOnlyIfRoom();
+}
+
+class _RenderOnlyIfRoom extends RenderProxyBox {
+  bool _shown = false;
+
+  @override
+  double computeMinIntrinsicHeight(double width) => 0;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => 0;
+
+  Size _sizeFor(Size natural, BoxConstraints constraints) =>
+      constraints.constrain(
+        _fits(natural, constraints) ? natural : Size(natural.width, 0),
+      );
+
+  bool _fits(Size natural, BoxConstraints constraints) =>
+      natural.height <= constraints.maxHeight + 0.001;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final child = this.child;
+    if (child == null) return constraints.smallest;
+    final natural = child.getDryLayout(
+      BoxConstraints(maxWidth: constraints.maxWidth),
+    );
+    return _sizeFor(natural, constraints);
+  }
+
+  @override
+  void performLayout() {
+    final child = this.child;
+    if (child == null) {
+      _shown = false;
+      size = constraints.smallest;
+      return;
+    }
+    child.layout(
+      BoxConstraints(maxWidth: constraints.maxWidth),
+      parentUsesSize: true,
+    );
+    _shown = _fits(child.size, constraints);
+    size = _sizeFor(child.size, constraints);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_shown) super.paint(context, offset);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      _shown && super.hitTestChildren(result, position: position);
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    if (_shown) super.visitChildrenForSemantics(visitor);
   }
 }
 
@@ -125,9 +241,15 @@ class GameOverPanel extends StatelessWidget {
     required this.onExtraLife,
     required this.onRestart,
     required this.onNewGame,
+    this.illustration,
   });
 
   final GameOverTexts texts;
+
+  /// A small picture above the title (for example the wrecked ship). It
+  /// is left out where the panel has no room to spare for it, because the
+  /// buttons matter more (see [OverlayPanel.picture]).
+  final Widget? illustration;
 
   /// False once this game's one extra life has been used.
   final bool canUseExtraLife;
@@ -158,6 +280,7 @@ class GameOverPanel extends StatelessWidget {
       child: Text(text, maxLines: 1, softWrap: false),
     );
     return OverlayPanel(
+      picture: illustration,
       children: [
         Text(
           texts.title,

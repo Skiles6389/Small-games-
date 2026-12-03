@@ -73,6 +73,7 @@ class GameSettingsScreen extends StatelessWidget {
     required this.adsRemovedMessage,
     this.gameplay,
     this.largerTextSubtitle = 'Bigger numbers and text',
+    this.reduceMotionToggle = false,
   });
 
   /// Opens the game's tutorial (see `openHowToPlay`).
@@ -89,6 +90,10 @@ class GameSettingsScreen extends StatelessWidget {
   final List<Widget> Function(BuildContext context)? gameplay;
 
   final String largerTextSubtitle;
+
+  /// Adds a "Reduce motion" switch under Accessibility. For games with a
+  /// lot of movement (the shell applies the setting, see `CalmGameApp`).
+  final bool reduceMotionToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +157,13 @@ class GameSettingsScreen extends StatelessWidget {
               value: settings.largerText,
               onChanged: settings.setLargerText,
             ),
+            if (reduceMotionToggle)
+              SettingsToggle(
+                title: 'Reduce motion',
+                subtitle: 'Still water, no shaking or flashes',
+                value: settings.reduceMotion,
+                onChanged: settings.setReduceMotion,
+              ),
             const SettingsSection('Help'),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),

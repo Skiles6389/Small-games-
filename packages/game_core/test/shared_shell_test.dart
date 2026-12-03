@@ -97,6 +97,32 @@ void main() {
     });
   });
 
+  group('a game\'s own sounds', () {
+    test('replace the shared sound for a moment, and only that one', () async {
+      final services = GameServices.inMemory(
+        feedbackSounds: const {
+          FeedbackEvent.place: GameSounds.place,
+          FeedbackEvent.complete: GameSounds.horn,
+        },
+      );
+      await services.settings.setSoundEnabled(true);
+      final sounds = services.feedback.sounds as RecordingSoundPlayer;
+      services.feedback.play(FeedbackEvent.complete);
+      services.feedback.play(FeedbackEvent.place);
+      services.feedback.play(FeedbackEvent.error);
+      expect(sounds.played, [GameSounds.horn, GameSounds.place]);
+      expect(GameSounds.all, contains(GameSounds.horn));
+
+      // Without a say, a game gets the shared set.
+      final plain = GameServices.inMemory();
+      await plain.settings.setSoundEnabled(true);
+      plain.feedback.play(FeedbackEvent.complete);
+      expect((plain.feedback.sounds as RecordingSoundPlayer).played, [
+        GameSounds.complete,
+      ]);
+    });
+  });
+
   group('CalmGameApp', () {
     const pages = [
       TutorialPage(
@@ -144,6 +170,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Card one'), findsNothing);
       expect(find.text('Home on 2026-12-03'), findsOneWidget);
+    });
+
+    testWidgets('Reduce motion reaches every widget, like the phone setting', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final services = GameServices.inMemory();
+      await services.settings.setTutorialSeen(true);
+      await tester.pumpWidget(app(services));
+      await tester.pumpAndSettle();
+      bool reduced() => MediaQuery.disableAnimationsOf(
+        tester.element(find.textContaining('Home on')),
+      );
+      expect(services.settings.reduceMotion, isFalse, reason: 'off to start');
+      expect(reduced(), isFalse);
+      await services.settings.setReduceMotion(true);
+      await tester.pumpAndSettle();
+      expect(reduced(), isTrue);
+      await services.settings.setReduceMotion(false);
+      await tester.pumpAndSettle();
+      expect(reduced(), isFalse);
+
+      // The phone's own setting is respected whatever ours says.
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpAndSettle();
+      expect(reduced(), isTrue);
     });
 
     testWidgets('follows the color theme the player picked', (tester) async {
@@ -223,6 +279,38 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls, hasLength(3), reason: 'a finished daily is not replayed');
       expect(find.byType(DailyStreakScreen), findsOneWidget);
+    });
+
+    testWidgets('a game can show its name in its own lettering', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final services = GameServices.inMemory();
+      await tester.pumpWidget(
+        GameServicesScope(
+          services: services,
+          child: MaterialApp(
+            theme: CalmTheme.build(CalmColors.calm),
+            home: GameHomeScreen(
+              clock: () => DateTime(2026, 12, 3),
+              title: 'Plain title',
+              tagline: 'Plain tagline',
+              heading: const Text('OWN LETTERING'),
+              logo: const SizedBox(width: 40, height: 40),
+              statsBuilder: (_) => const SizedBox(),
+              settingsBuilder: (_) => const SizedBox(),
+              dailyInProgressSeconds: (_, _) => null,
+              onOpenDaily: (_, _) async {},
+              savedGameSummary: (_) => null,
+              onContinue: (_) async {},
+              onNewGame: (_) async {},
+            ),
+          ),
+        ),
+      );
+      expect(find.text('OWN LETTERING'), findsOneWidget);
+      expect(find.text('Plain title'), findsNothing);
+      expect(find.text('Plain tagline'), findsNothing);
     });
 
     testWidgets('the difficulty sheet has one dot per level', (tester) async {
@@ -308,6 +396,35 @@ void main() {
       expect(find.text('Thanks from the test game.'), findsOneWidget);
     });
 
+    testWidgets('"Reduce motion" is offered only by games that ask for it', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final services = GameServices.inMemory();
+      await open(tester, services);
+      await tester.scrollUntilVisible(find.text('How to play'), 200);
+      expect(find.text('Reduce motion'), findsNothing);
+
+      await tester.pumpWidget(
+        GameServicesScope(
+          services: services,
+          child: MaterialApp(
+            theme: CalmTheme.build(CalmColors.calm),
+            home: GameSettingsScreen(
+              onHowToPlay: (_) {},
+              howToPlaySubtitle: 'Three cards',
+              adsRemovedMessage: 'Thanks.',
+              reduceMotionToggle: true,
+            ),
+          ),
+        ),
+      );
+      await tester.scrollUntilVisible(find.text('Reduce motion'), 200);
+      await tester.tap(find.text('Reduce motion'));
+      await tester.pump();
+      expect(services.settings.reduceMotion, isTrue);
+    });
+
     testWidgets('a game can add its own switches', (tester) async {
       usePhoneScreen(tester);
       final services = GameServices.inMemory();
@@ -357,6 +474,8 @@ void main() {
       bool needsVideo = true,
       bool withNewGame = true,
       String? note,
+      Widget? illustration,
+      double height = 340,
     }) async {
       final taps = <String>[];
       await tester.pumpWidget(
@@ -366,11 +485,12 @@ void main() {
             body: Center(
               child: SizedBox(
                 width: 340,
-                height: 340,
+                height: height,
                 child: BoardCover(
                   visible: true,
                   child: GameOverPanel(
                     texts: texts,
+                    illustration: illustration,
                     canUseExtraLife: canUseExtraLife,
                     needsVideo: needsVideo,
                     note: note,
@@ -387,6 +507,123 @@ void main() {
       await tester.pumpAndSettle();
       return taps;
     }
+
+    testWidgets('shows a picture only where it does not crowd the buttons', (
+      tester,
+    ) async {
+      const picture = SizedBox(key: ValueKey('wreck'), width: 90, height: 48);
+      bool buttonsInView() {
+        final panel = tester.getRect(find.byType(GameOverPanel));
+        return ['extra-life', 'restart-puzzle', 'new-game'].every((key) {
+          final button = tester.getRect(find.byKey(ValueKey(key)));
+          return button.top >= panel.top && button.bottom <= panel.bottom;
+        });
+      }
+
+      double pictureHeight() =>
+          tester.getSize(find.byKey(OverlayPanel.pictureKey)).height;
+      Future<void> showAt(double height, {String? note}) => show(
+        tester,
+        canUseExtraLife: true,
+        note: note,
+        illustration: picture,
+        height: height,
+      );
+
+      // Room to spare: the picture sits above the title, and the whole
+      // card is still centered.
+      await showAt(480);
+      expect(pictureHeight(), 48 + 10);
+      final panel = tester.getRect(find.byType(GameOverPanel));
+      final wreck = tester.getRect(find.byKey(const ValueKey('wreck')));
+      final title = tester.getRect(find.text('Game over'));
+      expect(wreck.bottom, lessThan(title.top));
+      expect(
+        wreck.top - panel.top,
+        closeTo(
+          panel.bottom -
+              tester.getRect(find.byKey(const ValueKey('new-game'))).bottom,
+          1,
+        ),
+      );
+      expect(buttonsInView(), isTrue);
+
+      // The text and buttons alone, measured without a picture.
+      await show(tester, canUseExtraLife: true, height: 480);
+      final needed =
+          tester.getRect(find.byKey(const ValueKey('new-game'))).bottom -
+          tester.getRect(find.text('Game over')).top +
+          2 * 16 +
+          2 * 2;
+
+      // Exactly enough for both, and one point short of it.
+      await showAt(needed + 58);
+      expect(pictureHeight(), 58);
+      expect(buttonsInView(), isTrue);
+      await showAt(needed + 57);
+      expect(pictureHeight(), 0);
+      expect(buttonsInView(), isTrue);
+      await showAt(needed);
+      expect(pictureHeight(), 0);
+      expect(buttonsInView(), isTrue);
+
+      // A longer message needs the room the picture had.
+      await showAt(needed + 58, note: 'No video is ready yet. Try again.');
+      expect(pictureHeight(), 0);
+      expect(buttonsInView(), isTrue);
+
+      // Too low even for the buttons: they scroll, as they do without one.
+      await showAt(140);
+      expect(pictureHeight(), 0);
+      expect(tester.takeException(), isNull);
+      expect(buttonsInView(), isFalse);
+      await tester.drag(find.byType(GameOverPanel), const Offset(0, -300));
+      await tester.pump();
+      expect(
+        tester.getRect(find.byKey(const ValueKey('new-game'))).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(GameOverPanel)).bottom),
+      );
+    });
+
+    testWidgets('a hidden picture cannot be tapped or read out', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      var taps = 0;
+      final picture = Semantics(
+        label: 'The wreck',
+        child: GestureDetector(
+          onTap: () => taps++,
+          child: const ColoredBox(
+            color: Color(0xFFAA0000),
+            child: SizedBox(key: ValueKey('wreck'), width: 90, height: 48),
+          ),
+        ),
+      );
+      await show(
+        tester,
+        canUseExtraLife: true,
+        illustration: picture,
+        height: 480,
+      );
+      expect(find.semantics.byLabel('The wreck'), findsOne);
+      await tester.tap(find.byKey(const ValueKey('wreck')));
+      expect(taps, 1);
+
+      await show(
+        tester,
+        canUseExtraLife: true,
+        illustration: picture,
+        height: 300,
+      );
+      expect(find.semantics.byLabel('The wreck'), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('wreck')),
+        warnIfMissed: false,
+      );
+      expect(taps, 1);
+      semantics.dispose();
+    });
 
     testWidgets('offers the video first, with restart and new game', (
       tester,
@@ -432,6 +669,48 @@ void main() {
         extraLifeRefusal(RewardedAdResult.dismissed),
         contains('has to play to the end'),
       );
+    });
+  });
+
+  group('WinCelebrationScreen', () {
+    Future<void> showWin(WidgetTester tester, {Widget? picture}) async {
+      usePhoneScreen(tester);
+      await tester.pumpWidget(
+        GameServicesScope(
+          services: GameServices.inMemory(),
+          child: MaterialApp(
+            theme: CalmTheme.build(CalmColors.calm),
+            home: WinCelebrationScreen(
+              title: 'Done',
+              subtitle: 'Well played',
+              stats: const [ResultStat(label: 'Time', value: '1:00')],
+              primaryLabel: 'Again',
+              onPrimary: (_) {},
+              isDaily: false,
+              today: DateTime(2026, 12, 3),
+              icon: Icons.anchor_rounded,
+              picture: picture,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the badge unless the game brings a picture', (
+      tester,
+    ) async {
+      await showWin(tester);
+      expect(find.byIcon(Icons.anchor_rounded), findsOneWidget);
+
+      await showWin(
+        tester,
+        picture: const SizedBox(key: ValueKey('own'), width: 300, height: 150),
+      );
+      expect(find.byKey(const ValueKey('own')), findsOneWidget);
+      expect(find.byIcon(Icons.anchor_rounded), findsNothing);
+      expect(find.text('Done'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

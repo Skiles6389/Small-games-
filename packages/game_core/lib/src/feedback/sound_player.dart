@@ -24,7 +24,10 @@ class GameSounds {
   /// A low, muffled boom that rolls away (an explosion heard from afar).
   static const boom = '$_folder/boom.wav';
 
-  static const all = [place, error, complete, boom];
+  /// A ship's horn: one short blast and one long, low and soft.
+  static const horn = '$_folder/horn.wav';
+
+  static const all = [place, error, complete, boom, horn];
 }
 
 /// Plays short sound effects. Games talk to this interface (through

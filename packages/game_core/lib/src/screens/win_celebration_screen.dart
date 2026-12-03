@@ -31,6 +31,7 @@ class WinCelebrationScreen extends StatefulWidget {
     this.note,
     this.rewards = const [],
     this.icon = Icons.check_rounded,
+    this.picture,
   });
 
   /// "Solved!"
@@ -66,6 +67,9 @@ class WinCelebrationScreen extends StatefulWidget {
 
   /// The picture in the badge.
   final IconData icon;
+
+  /// A picture of the game's own to show instead of the badge.
+  final Widget? picture;
 
   @override
   State<WinCelebrationScreen> createState() => _WinCelebrationScreenState();
@@ -232,7 +236,12 @@ class _WinCelebrationScreenState extends State<WinCelebrationScreen>
                         children: [
                           const Spacer(flex: 3),
                           Center(
-                            child: _Badge(animation: _anim, icon: widget.icon),
+                            child: widget.picture != null
+                                ? FadeTransition(
+                                    opacity: _interval(0, 0.5),
+                                    child: widget.picture,
+                                  )
+                                : _Badge(animation: _anim, icon: widget.icon),
                           ),
                           const SizedBox(height: 24),
                           details,

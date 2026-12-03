@@ -40,6 +40,7 @@ class GameServices {
     StreakRewardPlan rewardPlan = StreakRewardPlan.standard,
     this.interstitialEvery = 3,
     bool ownSettings = false,
+    Map<FeedbackEvent, String> feedbackSounds = GameFeedback.defaultSounds,
   }) : settings = SettingsController(
          store,
          storageKey: settingsKeyFor(gameId, ownSettings: ownSettings),
@@ -56,6 +57,7 @@ class GameServices {
       settings: settings,
       haptics: haptics,
       sounds: sounds,
+      soundAssets: feedbackSounds,
     );
   }
 
@@ -90,10 +92,14 @@ class GameServices {
   ///
   /// [ownSettings] has no default on purpose: see [settingsKeyFor]. New
   /// games pass true.
+  ///
+  /// [feedbackSounds] lets a game pick its own sound for a moment, e.g. a
+  /// ship's horn instead of the chime for a win.
   static Future<GameServices> create({
     required String gameId,
     required bool ownSettings,
     AdConfig? adConfig,
+    Map<FeedbackEvent, String> feedbackSounds = GameFeedback.defaultSounds,
   }) async {
     final store = await SharedPreferencesStore.create();
     final services = GameServices(
@@ -106,6 +112,7 @@ class GameServices {
       ),
       sounds: AudioplayersSoundPlayer(),
       ownSettings: ownSettings,
+      feedbackSounds: feedbackSounds,
     );
     await services.initialize();
     return services;
@@ -118,6 +125,7 @@ class GameServices {
     String gameId = 'test',
     KeyValueStore? store,
     bool ownSettings = false,
+    Map<FeedbackEvent, String> feedbackSounds = GameFeedback.defaultSounds,
   }) {
     final s = store ?? MemoryStore();
     return GameServices(
@@ -131,6 +139,7 @@ class GameServices {
       haptics: RecordingHaptics(),
       sounds: RecordingSoundPlayer(),
       ownSettings: ownSettings,
+      feedbackSounds: feedbackSounds,
     );
   }
 

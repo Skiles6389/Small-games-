@@ -24,6 +24,7 @@ class Tone {
     this.gain = 1,
     this.attack = 0.006,
     this.shimmer = 0.18,
+    this.held = false,
   });
 
   final double frequency;
@@ -33,12 +34,18 @@ class Tone {
   final double attack;
   final double shimmer;
 
+  /// False rings out like a bell. True holds the note (like a horn) and
+  /// lets it go near the end.
+  final bool held;
+
   double sampleAt(double time) {
     final t = time - start;
     if (t < 0 || t > length) return 0;
     final fadeIn = t < attack ? t / attack : 1.0;
     // Exponential decay that reaches silence exactly at the end.
-    final fadeOut = math.exp(-5 * t / length) * (1 - t / length);
+    final fadeOut = held
+        ? 1 - math.pow(t / length, 4).toDouble()
+        : math.exp(-5 * t / length) * (1 - t / length);
     final wave =
         math.sin(2 * math.pi * frequency * t) +
         shimmer * math.sin(2 * math.pi * frequency * 2 * t);
@@ -156,6 +163,44 @@ void main() {
       Tone(783.99, start: 0.26, length: 0.9),
       Tone(1046.5, start: 0.39, length: 1.1, gain: 0.9),
     ], peak: 0.5),
+    // A ship's horn across the water: a short blast, then a long one. Two
+    // low notes a fifth apart, with slow starts so it never barks.
+    'horn.wav': render(const [
+      Tone(
+        155.56,
+        start: 0,
+        length: 0.38,
+        attack: 0.05,
+        shimmer: 0.4,
+        held: true,
+      ),
+      Tone(
+        233.08,
+        start: 0,
+        length: 0.38,
+        attack: 0.05,
+        shimmer: 0.25,
+        gain: 0.7,
+        held: true,
+      ),
+      Tone(
+        155.56,
+        start: 0.5,
+        length: 1.2,
+        attack: 0.07,
+        shimmer: 0.4,
+        held: true,
+      ),
+      Tone(
+        233.08,
+        start: 0.5,
+        length: 1.2,
+        attack: 0.07,
+        shimmer: 0.25,
+        gain: 0.7,
+        held: true,
+      ),
+    ], peak: 0.45),
     // A far-off explosion.
     'boom.wav': render(const [], peak: 0.5, rumble: const Rumble(length: 1.4)),
   };

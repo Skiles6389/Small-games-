@@ -28,6 +28,7 @@ class GameHomeScreen extends StatefulWidget {
     required this.onNewGame,
     this.dailyTitle = 'Daily puzzle',
     this.dailyDoneText = 'Solved today · come back tomorrow',
+    this.heading,
   });
 
   final DateTime Function() clock;
@@ -67,6 +68,10 @@ class GameHomeScreen extends StatefulWidget {
 
   /// What the daily card says once today's game is won.
   final String dailyDoneText;
+
+  /// The game's name in its own lettering. Shown instead of [title] and
+  /// [tagline] when given.
+  final Widget? heading;
 
   @override
   State<GameHomeScreen> createState() => _GameHomeScreenState();
@@ -144,20 +149,24 @@ class _GameHomeScreenState extends State<GameHomeScreen> {
         const Spacer(flex: 2),
         Center(child: widget.logo),
         const SizedBox(height: 20),
-        Text(
-          widget.title,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w300,
-            letterSpacing: 2,
+        if (widget.heading != null)
+          widget.heading!
+        else ...[
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.displaySmall?.copyWith(
+              fontWeight: FontWeight.w300,
+              letterSpacing: 2,
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          widget.tagline,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: colors.textMuted),
-        ),
+          const SizedBox(height: 6),
+          Text(
+            widget.tagline,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.textMuted),
+          ),
+        ],
         const Spacer(flex: 2),
         const SizedBox(height: 20),
         StreakCounter(today: today, onTap: _openRewards),

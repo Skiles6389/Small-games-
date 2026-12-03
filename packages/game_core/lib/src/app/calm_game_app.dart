@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/game_services.dart';
+import '../settings/settings_controller.dart';
 import '../theme/calm_theme.dart';
 import '../widgets/how_to_play.dart';
 import '../widgets/text_scale.dart';
@@ -82,7 +83,13 @@ class _CalmGameAppState extends State<CalmGameApp> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
-              child: CalmTextScale(settings: _services.settings, child: child!),
+              child: _ReducedMotion(
+                settings: _services.settings,
+                child: CalmTextScale(
+                  settings: _services.settings,
+                  child: child!,
+                ),
+              ),
             ),
           ),
         ),
@@ -92,6 +99,31 @@ class _CalmGameAppState extends State<CalmGameApp> {
           homeBuilder: widget.homeBuilder,
         ),
       ),
+    );
+  }
+}
+
+/// Applies the "Reduce motion" setting to everything below it, on top of
+/// the phone's own setting. Widgets ask
+/// `MediaQuery.disableAnimationsOf(context)` and get the two combined.
+class _ReducedMotion extends StatelessWidget {
+  const _ReducedMotion({required this.settings, required this.child});
+
+  final SettingsController settings;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final media = MediaQuery.of(context);
+        if (!settings.reduceMotion || media.disableAnimations) return child;
+        return MediaQuery(
+          data: media.copyWith(disableAnimations: true),
+          child: child,
+        );
+      },
     );
   }
 }
