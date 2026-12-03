@@ -415,18 +415,30 @@ drag around and pinch to zoom.
 
 ### How Minefield looks and moves
 
-- **The ship** is a warship seen from above: a shaded hull, deck, gun
-  turrets, a bridge with windows, funnel, mast and a radar that turns. She
-  bobs gently in a ring of foam. Lost, she is broken in two, burning and
-  smoking; after the extra life she carries a primer-colored repair plate.
+- **The ship** is a modern destroyer seen from above, in naval grey: a
+  sharp bow, a gun on the foredeck, missile hatches, a stepped
+  superstructure with bridge windows, a mast with aerials and a radar that
+  turns, two funnels, orange boats amidships, and a flight deck aft with
+  its landing circle and her number, 71. She throws a soft shadow on the
+  water, a bow wave and a wake, and bobs gently. Lost, she is broken in
+  two, burning and smoking; after the extra life she carries a
+  primer-colored repair plate. (She is about four and a half times as long
+  as she is wide. A real destroyer is nearer nine, but she has three tiles
+  to fill and has to stay readable on the smallest board.)
   The "ship is lost" panel shows the wreck too, wherever it has room for
   the picture without crowding its buttons (on the smallest phones it is
   left out).
-- **The sea** moves: slow wave crests, a band of light drifting across and
-  the odd glint on clear water. Unswept tiles are deep water with small
-  wave marks; swept water is lighter, with a pale edge of foam where it
-  meets the deep. A sonar pulse spreads from the ship every few seconds
-  and on every sweep.
+- **The sea** is blue: deep blue where it is unswept, with small wave
+  marks, and a lighter blue-green where it is swept, with a pale edge of
+  foam where the two meet. It keeps a tint of the player's color theme. It
+  moves: slow wave crests, a band of light drifting across and the odd
+  glint on clear water. A sonar pulse spreads from the ship every few
+  seconds and on every sweep.
+- **Sonar numbers** are each lightened as far as it takes to stand out
+  from the brightest swept water by at least 3.6 to 1 (the usual measure
+  of contrast; 3 to 1 is the accepted minimum for large bold text), and
+  carry a dark edge. `test/palette_test.dart` checks this, and that buoys,
+  mines and the ship stand out too, in every color theme.
 - **Mines** are steel balls with horns and a mooring chain; **buoys** are
   red and white with a lamp and a small flag, and bob.
 - **The explosion** takes just under two seconds: a flash, then each mine
@@ -437,7 +449,9 @@ drag around and pinch to zoom.
   shows her firing flares with a buoy floating over every mine.
 - **Navy styling:** stencilled headings, a top bar, counter and buttons
   that look like riveted hull plate, and a home-screen picture of the ship
-  at night with moored mines below her.
+  at night from the side (raked bow, her number on the hull, a black band
+  at the waterline, rails, boats, bow wave and wake) with moored mines
+  below her.
 
 **Reduce motion.** Settings → Accessibility → *Reduce motion* gives a still
 sea with no shaking, flashing or flares; a mine then simply ends the game.
@@ -448,6 +462,9 @@ The phone's own "reduce motion" setting does the same without being asked.
 - The sea itself (hundreds of tiles and numbers) is drawn into one picture
   and only redrawn when the game changes. Each frame is that picture plus
   the few things that move.
+- The ship is some eighty shapes. She is drawn once into a picture as
+  well (another for the wreck), and each frame moves that picture; only
+  her radar, her lights and the foam round her are drawn live.
 - Waves are drawn about thirty times a second, not sixty. Explosions and
   other short animations run at full speed.
 - Nothing moves that can not be seen: the sea rests while the game is
