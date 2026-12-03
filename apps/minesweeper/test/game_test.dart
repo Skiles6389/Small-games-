@@ -5,6 +5,7 @@ import 'package:minesweeper/engine/difficulty.dart';
 import 'package:minesweeper/engine/mine_board.dart';
 import 'package:minesweeper/game/game_controller.dart';
 import 'package:minesweeper/game/mine_game.dart';
+import 'package:minesweeper/sounds.dart';
 
 import 'helpers.dart';
 
@@ -752,6 +753,33 @@ void main() {
       c.dispose();
       await Future<void>.delayed(Duration.zero);
       expect(GameController.peekSavedGame(services), isNull);
+    });
+
+    test('with this game\'s sounds, a win is the ship\'s horn', () async {
+      final services = GameServices.inMemory(
+        gameId: 'minesweeper',
+        ownSettings: true,
+        feedbackSounds: minefieldSounds,
+      );
+      await services.settings.setSoundEnabled(true);
+      final c = await open(services, MineGame(ringBoard()));
+      final b = c.game.board;
+      c.tap(cellAt(b, 0, 0));
+      expect(soundsOf(services).played.last, GameSounds.place);
+      for (final mine in minesOf(b)) {
+        c.longPress(mine);
+      }
+      expect(c.isWon, isTrue);
+      expect(soundsOf(services).played.last, GameSounds.horn);
+      expect(soundsOf(services).played, isNot(contains(GameSounds.complete)));
+      await Future<void>.delayed(Duration.zero);
+      c.dispose();
+
+      // A mine still booms.
+      final lost = await open(services, MineGame(ringBoard()));
+      lost.tap(cellAt(b, 1, 1));
+      expect(soundsOf(services).played.last, GameSounds.boom);
+      lost.dispose();
     });
 
     test('a sonar scan clears one safe cell and is counted', () async {

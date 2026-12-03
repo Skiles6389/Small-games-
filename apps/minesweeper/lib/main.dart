@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ad_config.dart';
 import 'app.dart';
 import 'engine/board_generator.dart';
+import 'sounds.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,8 @@ Future<void> main() async {
     // keeps its settings under its own name instead of sharing Sudoku's.
     ownSettings: true,
     adConfig: minefieldAdConfig,
+    // Waters cleared: the ship sounds her horn instead of the chime.
+    feedbackSounds: minefieldSounds,
   );
   runApp(MinefieldApp(services: services));
 }

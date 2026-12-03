@@ -38,6 +38,12 @@ class MinefieldView extends StatefulWidget {
   /// Cells never grow beyond this, even on a tablet.
   static const maxCell = 52.0;
 
+  /// The smallest sea is lower than the game-over panel's text and
+  /// buttons need on a narrow phone. So the [overlays] may reach past the
+  /// top and bottom of a small sea, up to this height, where the screen
+  /// has the room.
+  static const minCoverHeight = 430.0;
+
   /// The cell size at which the whole of [board] fits in [space], or null
   /// if that would be too small to tap (see [minFitCell]).
   static double? fitCell(MineBoard board, Size space) {
@@ -95,22 +101,32 @@ class _MinefieldViewState extends State<MinefieldView> {
         final space = constraints.biggest;
         final fit = MinefieldView.fitCell(board, space);
         if (fit != null) {
-          return Center(
-            child: SizedBox.fromSize(
-              size: MinefieldBoard.sizeFor(board, fit),
-              child: Stack(
-                children: [
-                  MinefieldBoard(
+          final sea = MinefieldBoard.sizeFor(board, fit);
+          final cover = Size(
+            sea.width,
+            math.min(
+              space.height,
+              math.max(sea.height, MinefieldView.minCoverHeight),
+            ),
+          );
+          return Stack(
+            children: [
+              Center(
+                child: SizedBox.fromSize(
+                  size: sea,
+                  child: MinefieldBoard(
                     controller: widget.controller,
                     cellSize: fit,
                     onBlastDone: widget.onBlastDone,
                     onAllClearDone: widget.onAllClearDone,
                   ),
-                  for (final overlay in widget.overlays)
-                    Positioned.fill(child: overlay),
-                ],
+                ),
               ),
-            ),
+              for (final overlay in widget.overlays)
+                Center(
+                  child: SizedBox.fromSize(size: cover, child: overlay),
+                ),
+            ],
           );
         }
 
@@ -142,6 +158,8 @@ class _MinefieldViewState extends State<MinefieldView> {
                   child: MinefieldBoard(
                     controller: widget.controller,
                     cellSize: cell,
+                    // It can be zoomed here: draw it fresh, so it is sharp.
+                    keepSeaAsPicture: false,
                     onBlastDone: widget.onBlastDone,
                     onAllClearDone: widget.onAllClearDone,
                   ),
