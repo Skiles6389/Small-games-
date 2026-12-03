@@ -19,7 +19,12 @@ class CalmGameApp extends StatefulWidget {
     required this.tutorialPages,
     required this.homeBuilder,
     this.clock,
+    this.surroundBuilder,
   });
+
+  /// The widest the app's column gets. On a wider screen it sits in the
+  /// middle.
+  static const columnWidth = 520.0;
 
   final GameServices services;
 
@@ -35,6 +40,11 @@ class CalmGameApp extends StatefulWidget {
 
   /// Overrides "now" (used by tests to pin the daily puzzle's date).
   final DateTime Function()? clock;
+
+  /// Builds something to show behind and beside the app's column, filling
+  /// the whole window (on tablets and desktop browsers the column leaves
+  /// room at its sides). Without one, that room is plain background.
+  final WidgetBuilder? surroundBuilder;
 
   @override
   State<CalmGameApp> createState() => _CalmGameAppState();
@@ -77,22 +87,33 @@ class _CalmGameAppState extends State<CalmGameApp> {
         theme: theme,
         darkTheme: theme,
         themeMode: ThemeMode.dark,
-        builder: (context, child) => ColoredBox(
-          color: CalmColors.of(context).background,
+        builder: (context, child) {
           // On tablets and desktop browsers, keep a phone-like column.
-          child: Center(
+          final column = Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: _ReducedMotion(
-                settings: _services.settings,
-                child: CalmTextScale(
-                  settings: _services.settings,
-                  child: child!,
-                ),
+              constraints: const BoxConstraints(
+                maxWidth: CalmGameApp.columnWidth,
               ),
+              child: CalmTextScale(settings: _services.settings, child: child!),
             ),
-          ),
-        ),
+          );
+          final surround = widget.surroundBuilder;
+          return ColoredBox(
+            color: CalmColors.of(context).background,
+            child: _ReducedMotion(
+              settings: _services.settings,
+              child: surround == null
+                  ? column
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Builder(builder: surround),
+                        column,
+                      ],
+                    ),
+            ),
+          );
+        },
         home: _FirstScreen(
           clock: widget.clock ?? DateTime.now,
           tutorialPages: widget.tutorialPages,

@@ -137,11 +137,12 @@ void main() {
       ),
     ];
 
-    Widget app(GameServices services) => CalmGameApp(
+    Widget app(GameServices services, {WidgetBuilder? surround}) => CalmGameApp(
       services: services,
       title: 'Test game',
       tutorialPages: pages,
       clock: () => DateTime(2026, 12, 3),
+      surroundBuilder: surround,
       homeBuilder: (context, clock) => Scaffold(
         body: Center(child: Text('Home on ${DailyPuzzle.dateKey(clock())}')),
       ),
@@ -216,6 +217,47 @@ void main() {
       await services.settings.setThemeId('forest');
       await tester.pumpAndSettle();
       expect(background(), CalmColors.calm.background);
+    });
+
+    testWidgets('a surround fills the window behind the column, and is told '
+        'about Reduce motion', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final services = GameServices.inMemory();
+      await services.settings.setTutorialSeen(true);
+      await services.settings.setReduceMotion(true);
+      bool? still;
+      await tester.pumpWidget(
+        app(
+          services,
+          surround: (context) {
+            still = MediaQuery.disableAnimationsOf(context);
+            return const ColoredBox(
+              key: Key('surround'),
+              color: Color(0xFF123456),
+            );
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byKey(const Key('surround'))),
+        const Rect.fromLTWH(0, 0, 1280, 800),
+      );
+      expect(still, isTrue);
+      // The column sits in the middle, on top of it, and still takes taps.
+      final column = tester.getRect(find.byType(Scaffold));
+      expect(column.width, CalmGameApp.columnWidth);
+      expect(column.center.dx, 640);
+      expect(find.textContaining('Home on').hitTestable(), findsOneWidget);
+
+      // Without one the column is all there is.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app(services));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('surround')), findsNothing);
+      expect(tester.getRect(find.byType(Scaffold)).width, 520);
     });
   });
 

@@ -8,7 +8,7 @@ import 'package:game_core/game_core.dart';
 
 | Piece | What it does |
 | --- | --- |
-| `CalmGameApp` | The app shell every game uses: the theme, larger text, reduced motion, a phone-like column on wide screens and the tutorial on first launch |
+| `CalmGameApp` | The app shell every game uses: the theme, larger text, reduced motion, a phone-like column on wide screens (`columnWidth`) and the tutorial on first launch. A game may give a `surroundBuilder` to draw something of its own behind and beside that column (Minefield draws islands) |
 | `GameHomeScreen`, `DailyCard`, `showDifficultySheet` | The home screen (logo, name, streak counter, daily card, Continue / New game) and the sheet for picking a difficulty |
 | `GameSettingsScreen`, `SettingsToggle` | The settings screen: theme, vibration, sound, larger text, how to play, Remove Ads, privacy choices, reset. A game adds its own switches |
 | `GameStatsScreen`, `StatsMode` | Played, won, streak, and a row of wins and times per mode |
