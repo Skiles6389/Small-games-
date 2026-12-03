@@ -237,8 +237,13 @@ class _WinCelebrationScreenState extends State<WinCelebrationScreen>
                           const Spacer(flex: 3),
                           Center(
                             child: widget.picture != null
-                                ? FadeTransition(
-                                    opacity: _interval(0, 0.5),
+                                // It grows into place rather than fading
+                                // in: a fade would have to blend the whole
+                                // (possibly moving) picture on every frame.
+                                ? ScaleTransition(
+                                    scale: Tween(begin: 0.92, end: 1.0).animate(
+                                      _interval(0, 0.5, Curves.easeOutCubic),
+                                    ),
                                     child: widget.picture,
                                   )
                                 : _Badge(animation: _anim, icon: widget.icon),

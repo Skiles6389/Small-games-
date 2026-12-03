@@ -36,12 +36,6 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
   late final SeaClock _sea = SeaClock(this);
   ValueNotifier<double> get _time => _sea.time;
 
-  /// The sky and the water never change, so they are drawn once and kept
-  /// as a picture; only the things that move are drawn every frame.
-  final SnapshotController _backdrop = SnapshotController(
-    allowSnapshotting: true,
-  );
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -53,7 +47,6 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _sea.dispose();
-    _backdrop.dispose();
     super.dispose();
   }
 
@@ -61,8 +54,6 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final palette = NavalPalette.of(CalmColors.of(context));
     final size = Size(widget.width, widget.height);
-    // The colors or the size may have changed: draw the backdrop afresh.
-    _backdrop.clear();
     return Semantics(
       label: widget.victory
           ? 'The warship firing flares, with every mine marked by a buoy'
@@ -72,9 +63,9 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
         size: size,
         child: Stack(
           children: [
-            SnapshotWidget(
-              controller: _backdrop,
-              autoresize: true,
+            // The sky and the water never change, so they are a layer of
+            // their own: only the things that move are drawn every frame.
+            RepaintBoundary(
               child: CustomPaint(
                 size: size,
                 painter: _BackdropPainter(palette),
@@ -157,7 +148,7 @@ class _BackdropPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BackdropPainter old) => true;
+  bool shouldRepaint(_BackdropPainter old) => old.p != p;
 }
 
 /// Where the waterline is, as a share of the picture's height.
