@@ -23,6 +23,26 @@ class _GameScreenState extends State<GameScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   GameController get _c => widget.controller;
 
+  /// What the game-over panel says when the mistake limit is used up.
+  static const _gameOverTexts = GameOverTexts(
+    title: 'Out of mistakes',
+    offerWithVideo:
+        'Watch a short video to get one more mistake and carry on '
+        'with this board.',
+    offerWithoutVideo:
+        'Use your extra life to get one more mistake and carry on '
+        'with this board.',
+    limit: 'One extra life per puzzle',
+    used:
+        "You've used this puzzle's extra life. Start it again, "
+        'or try a new one.',
+    // The daily puzzle has no "New game" to point at.
+    usedNoNewGame:
+        "You've used this puzzle's extra life. You can start it "
+        'again.',
+    restart: 'Restart puzzle',
+  );
+
   /// Drives the ripple over the board when the puzzle is solved.
   late final AnimationController _wave = AnimationController(
     vsync: this,
@@ -91,14 +111,15 @@ class _GameScreenState extends State<GameScreen>
     if (outcome == null || _leaving || !mounted) return;
     _leaving = true;
     Navigator.of(context).pushReplacement(
-      PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (_, _, _) => WinScreen(
+      calmPageRoute<void>(
+        duration: const Duration(milliseconds: 450),
+        // Nothing ever goes back to a finished game.
+        reverseDuration: const Duration(milliseconds: 300),
+        builder: (_) => WinScreen(
           outcome: outcome,
           isDaily: _c.isDaily,
           today: _c.today ?? DateTime.now(),
         ),
-        transitionsBuilder: (_, a, _, child) => fadeSlide(a, child),
       ),
     );
   }
@@ -155,12 +176,7 @@ class _GameScreenState extends State<GameScreen>
     // message: it would sit on top of the number pad.)
     if (result.earned && _c.useExtraLife()) return;
     // No reward, no life: say why, kindly, and leave the choice open.
-    setState(() {
-      _extraLifeNote = result == RewardedAdResult.unavailable
-          ? 'No video is available right now. Check your connection and '
-                'try again in a moment.'
-          : 'No extra life this time. The video has to play to the end.';
-    });
+    setState(() => _extraLifeNote = extraLifeRefusal(result));
   }
 
   Future<void> _restart() async {
@@ -346,18 +362,8 @@ class _GameScreenState extends State<GameScreen>
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 16,
-                        color: colors.textMuted,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        formatDuration(game.elapsedSeconds),
-                        style: TextStyle(
-                          color: colors.textMuted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
+                      ElapsedTimeLabel(
+                        text: formatDuration(game.elapsedSeconds),
                       ),
                     ],
                   ),
@@ -380,15 +386,16 @@ class _GameScreenState extends State<GameScreen>
                             // Covers the whole board, so a paused game
                             // can't be studied with the clock stopped.
                             Positioned.fill(
-                              child: _BoardCover(
+                              child: BoardCover(
                                 visible: _userPaused,
-                                child: _PausedOverlay(onResume: _togglePause),
+                                child: PausedOverlay(onResume: _togglePause),
                               ),
                             ),
                             Positioned.fill(
-                              child: _BoardCover(
+                              child: BoardCover(
                                 visible: failed,
-                                child: _GameOverOverlay(
+                                child: GameOverPanel(
+                                  texts: _gameOverTexts,
                                   canUseExtraLife: _c.canUseExtraLife,
                                   needsVideo: !services.purchases.adsRemoved,
                                   note: _extraLifeNote,
@@ -437,210 +444,6 @@ class _GameScreenState extends State<GameScreen>
           },
         ),
       ),
-    );
-  }
-}
-
-/// Fades an opaque panel in over the board. While it is hidden it is not
-/// in the widget tree at all, so it can't be tapped or read out.
-class _BoardCover extends StatelessWidget {
-  const _BoardCover({required this.visible, required this.child});
-
-  final bool visible;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      child: visible ? child : const SizedBox.shrink(),
-    );
-  }
-}
-
-class _OverlayPanel extends StatelessWidget {
-  const _OverlayPanel({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CalmColors.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.boxLine, width: 2),
-      ),
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
-      ),
-    );
-  }
-}
-
-class _PausedOverlay extends StatelessWidget {
-  const _PausedOverlay({required this.onResume});
-
-  final VoidCallback onResume;
-
-  @override
-  Widget build(BuildContext context) {
-    return _OverlayPanel(
-      children: [
-        Text(
-          'Paused',
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w300),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: 160,
-          child: FilledButton(onPressed: onResume, child: const Text('Resume')),
-        ),
-      ],
-    );
-  }
-}
-
-/// Shown when the mistake limit is used up.
-class _GameOverOverlay extends StatelessWidget {
-  const _GameOverOverlay({
-    required this.canUseExtraLife,
-    required this.needsVideo,
-    required this.note,
-    required this.onExtraLife,
-    required this.onRestart,
-    required this.onNewGame,
-  });
-
-  /// False once this puzzle's one extra life has been used.
-  final bool canUseExtraLife;
-
-  /// False for players who removed ads: they get the life without a video.
-  final bool needsVideo;
-
-  /// Why the last try for an extra life gave none, if it did.
-  final String? note;
-  final VoidCallback onExtraLife;
-  final VoidCallback onRestart;
-
-  /// Null hides the button (daily puzzles).
-  final VoidCallback? onNewGame;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CalmColors.of(context);
-    final muted = TextStyle(color: colors.textMuted, height: 1.4);
-    // Two buttons share a row here, so they get slimmer padding and their
-    // labels shrink a little rather than wrap.
-    final slim = OutlinedButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-    );
-    Widget label(String text) => FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(text, maxLines: 1, softWrap: false),
-    );
-    return _OverlayPanel(
-      children: [
-        Text(
-          'Out of mistakes',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w300),
-        ),
-        const SizedBox(height: 8),
-        if (canUseExtraLife) ...[
-          Text(
-            needsVideo
-                ? 'Watch a short video to get one more mistake and carry on '
-                      'with this board.'
-                : 'Use your extra life to get one more mistake and carry on '
-                      'with this board.',
-            textAlign: TextAlign.center,
-            style: muted,
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const ValueKey('extra-life'),
-            onPressed: onExtraLife,
-            child: Text(
-              needsVideo
-                  ? 'Watch a video for an extra life'
-                  : 'Use your extra life',
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'One extra life per puzzle',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.textMuted, fontSize: 12),
-          ),
-          if (note != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              note!,
-              key: const ValueKey('extra-life-note'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: colors.text, fontSize: 13, height: 1.35),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  key: const ValueKey('restart-puzzle'),
-                  style: slim,
-                  onPressed: onRestart,
-                  child: label('Restart puzzle'),
-                ),
-              ),
-              if (onNewGame != null) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton(
-                    key: const ValueKey('new-game'),
-                    style: slim,
-                    onPressed: onNewGame,
-                    child: label('New game'),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ] else ...[
-          Text(
-            // The daily puzzle has no "New game" to point at.
-            onNewGame == null
-                ? "You've used this puzzle's extra life. You can start it "
-                      'again.'
-                : "You've used this puzzle's extra life. Start it again, "
-                      'or try a new one.',
-            key: const ValueKey('extra-life-used'),
-            textAlign: TextAlign.center,
-            style: muted,
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const ValueKey('restart-puzzle'),
-            onPressed: onRestart,
-            child: const Text('Restart puzzle'),
-          ),
-          if (onNewGame != null) ...[
-            const SizedBox(height: 10),
-            OutlinedButton(
-              key: const ValueKey('new-game'),
-              onPressed: onNewGame,
-              child: const Text('New game'),
-            ),
-          ],
-        ],
-      ],
     );
   }
 }

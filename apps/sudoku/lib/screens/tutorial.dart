@@ -35,17 +35,8 @@ const List<TutorialPage> sudokuTutorialPages = [
 ];
 
 /// Opens the tutorial on top of the current screen (used by Settings).
-Future<void> openTutorial(BuildContext context) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (context) => HowToPlayScreen(
-        pages: sudokuTutorialPages,
-        doneLabel: 'Got it',
-        onDone: () => Navigator.of(context).pop(),
-      ),
-    ),
-  );
-}
+Future<void> openTutorial(BuildContext context) =>
+    openHowToPlay(context, sudokuTutorialPages);
 
 const double _pictureSize = 190;
 
