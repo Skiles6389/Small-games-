@@ -1,12 +1,11 @@
-import 'dart:math' as math;
-
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../branding.dart';
 import '../engine/difficulty.dart';
 import '../game/game_controller.dart';
-import '../widgets/naval_art.dart';
+import '../widgets/hero_sea.dart';
+import '../widgets/naval_chrome.dart';
 import 'navigation.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
@@ -37,13 +36,23 @@ class HomeScreen extends StatelessWidget {
     await openGame(context, GameController.newGame(services, difficulty));
   }
 
+  /// The picture at the top. (Sized from the screen rather than from the
+  /// space it is given, because the home screen measures its content
+  /// before laying it out.)
+  Widget _hero(BuildContext context) {
+    final width = (MediaQuery.sizeOf(context).width - 48).clamp(220.0, 342.0);
+    return HeroSea(width: width, height: width * 0.56);
+  }
+
   @override
   Widget build(BuildContext context) {
     return GameHomeScreen(
       clock: clock,
       title: gameTitle,
-      tagline: '$gameSubtitle · mark every mine, keep the ship safe',
-      logo: const _Logo(),
+      tagline: _tagline,
+      // The ship on the sea, as wide as the screen allows.
+      logo: _hero(context),
+      heading: const _Heading(),
       statsBuilder: (_) => StatsScreen(clock: clock),
       settingsBuilder: (_) => const SettingsScreen(),
       dailyTitle: 'Daily minefield',
@@ -72,78 +81,48 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// The ship inside its sonar rings, with a mine on the edge of the screen.
-class _Logo extends StatelessWidget {
-  const _Logo();
+const _tagline = 'Mark every mine. Keep the ship safe.';
+
+/// The game's name, stencilled like a marking on a hull.
+class _Heading extends StatelessWidget {
+  const _Heading();
 
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
-    return SizedBox(
-      width: 132,
-      height: 132,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned.fill(
-            child: CustomPaint(painter: _SonarPainter(colors.accent)),
+    return Column(
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: StencilText(gameTitle, size: 40, letterSpacing: 7),
+        ),
+        const SizedBox(height: 4),
+        // Shrinks a little rather than overflow on a narrow screen.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 22, height: 1.5, color: colors.accent),
+              const SizedBox(width: 10),
+              StencilText(
+                gameSubtitle,
+                size: 13,
+                color: colors.accent,
+                letterSpacing: 4,
+              ),
+              const SizedBox(width: 10),
+              Container(width: 22, height: 1.5, color: colors.accent),
+            ],
           ),
-          const ShipPicture(width: 26),
-          const Positioned(right: 14, top: 22, child: MinePicture(size: 26)),
-        ],
-      ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _tagline,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.textMuted),
+        ),
+      ],
     );
   }
-}
-
-class _SonarPainter extends CustomPainter {
-  _SonarPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.width / 2;
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..color = color.withValues(alpha: 0.07),
-    );
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    for (final (share, alpha) in [(1.0, 0.45), (0.68, 0.28), (0.36, 0.18)]) {
-      canvas.drawCircle(
-        center,
-        radius * share - 1,
-        ring..color = color.withValues(alpha: alpha),
-      );
-    }
-    // The sweep: a fading wedge behind a bright line.
-    const angle = -math.pi / 3.2;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius - 1),
-      angle - 0.9,
-      0.9,
-      true,
-      Paint()
-        ..shader = SweepGradient(
-          startAngle: 0,
-          endAngle: 0.9,
-          colors: [color.withValues(alpha: 0), color.withValues(alpha: 0.22)],
-          transform: const GradientRotation(angle - 0.9),
-        ).createShader(Rect.fromCircle(center: center, radius: radius)),
-    );
-    canvas.drawLine(
-      center,
-      center + Offset(math.cos(angle), math.sin(angle)) * (radius - 1),
-      Paint()
-        ..color = color.withValues(alpha: 0.7)
-        ..strokeWidth = 1.4,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SonarPainter old) => old.color != color;
 }

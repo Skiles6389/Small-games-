@@ -2,6 +2,7 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
+import '../widgets/hero_sea.dart';
 import 'navigation.dart';
 
 /// The shared celebration screen, filled in for a cleared minefield.
@@ -27,8 +28,18 @@ class WinScreen extends StatelessWidget {
         'Your best: ${formatDuration(o.previousBestSeconds!)}',
       if (o.streakFreezeUsed) 'A streak freeze covered the day you missed.',
     ];
+    final pictureWidth = (MediaQuery.sizeOf(context).width - 48).clamp(
+      220.0,
+      330.0,
+    );
     return WinCelebrationScreen(
       icon: Icons.anchor_rounded,
+      // The ship firing flares, every mine marked.
+      picture: HeroSea(
+        width: pictureWidth,
+        height: pictureWidth * 0.52,
+        victory: true,
+      ),
       title: isDaily ? 'Daily waters cleared' : 'Waters cleared',
       subtitle: 'Every mine is marked and the ship is safe.',
       badge: o.isNewBest ? 'New best time' : null,

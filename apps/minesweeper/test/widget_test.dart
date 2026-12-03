@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,8 +10,11 @@ import 'package:minesweeper/engine/difficulty.dart';
 import 'package:minesweeper/game/game_controller.dart';
 import 'package:minesweeper/game/mine_game.dart';
 import 'package:minesweeper/screens/win_screen.dart';
+import 'package:minesweeper/widgets/hero_sea.dart';
 import 'package:minesweeper/widgets/minefield_board.dart';
 import 'package:minesweeper/widgets/minefield_view.dart';
+import 'package:minesweeper/widgets/naval_art.dart';
+import 'package:minesweeper/widgets/naval_chrome.dart';
 
 import 'helpers.dart';
 
@@ -61,6 +65,10 @@ final sonarButton = find.byKey(const ValueKey('action-hint'));
 
 String minesMarked(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(const ValueKey('mines-marked'))).data!;
+
+/// Whether the lamp on the Buoy button is lit.
+bool buoyLampLit(WidgetTester tester) =>
+    tester.widget<NavalButton>(buoyButton).lamp!;
 String clock(WidgetTester tester) =>
     tester.widget<ElapsedTimeLabel>(find.byType(ElapsedTimeLabel)).text;
 String goalLine(WidgetTester tester) =>
@@ -141,14 +149,14 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
       expect(services.settings.tutorialSeen, isTrue);
-      expect(find.text(gameTitle), findsOneWidget);
+      expect(find.text(gameTitle.toUpperCase()), findsOneWidget);
       expect(find.text('Daily minefield'), findsOneWidget);
 
       await tester.tap(find.text('Daily minefield'));
       await tester.pumpAndSettle();
       final daily = GameController.peekDailyGame(services, today)!;
       final board = daily.board;
-      expect(find.text('Daily · Dec 3'), findsOneWidget);
+      expect(find.text('DAILY · DEC 3'), findsOneWidget);
       expect(board.mines, MineBoardGenerator.daily(today).mines);
 
       // The ship is there, in water that is already clear.
@@ -156,7 +164,7 @@ void main() {
       for (final cell in board.ship) {
         expect(daily.revealed[cell], isTrue);
       }
-      expect(minesMarked(tester), 'Mines marked  0 / ${board.mineCount}');
+      expect(minesMarked(tester), '0 / ${board.mineCount}');
       expect(goalLine(tester), contains('Mark every mine with a buoy'));
       expect(goalLine(tester), contains('safe from the blast'));
       expect(find.text('Banner ad placeholder'), findsOneWidget);
@@ -207,7 +215,7 @@ void main() {
       expect(now.isLost, isFalse);
       expect(now.flagged[mines[0]], isTrue);
       expect(now.revealed[safe.first], isTrue, reason: 'the same board');
-      expect(minesMarked(tester), 'Mines marked  1 / ${board.mineCount}');
+      expect(minesMarked(tester), '1 / ${board.mineCount}');
       expect(find.byKey(const ValueKey('extra-life-badge')), findsOneWidget);
 
       // And only once: the next mine ends it.
@@ -228,7 +236,7 @@ void main() {
       expect(now.board.mines, board.mines);
       expect(now.flagCount, 0);
       expect(now.extraLivesUsed, 0);
-      expect(minesMarked(tester), 'Mines marked  0 / ${board.mineCount}');
+      expect(minesMarked(tester), '0 / ${board.mineCount}');
       await closeApp(tester);
       semantics.dispose();
     });
@@ -258,7 +266,7 @@ void main() {
       expect(game.board.columns, 9);
       expect(game.board.rows, 9);
       expect(game.mineCount, 10);
-      expect(minesMarked(tester), 'Mines marked  0 / 10');
+      expect(minesMarked(tester), '0 / 10');
       expect(find.byType(MinefieldBoard), findsOneWidget);
       expect(sweepButton, findsOneWidget);
       expect(buoyButton, findsOneWidget);
@@ -279,27 +287,27 @@ void main() {
       await holdCell(tester, cellAt(b, 1, 1));
       expect(savedGame(services).flagged[cellAt(b, 1, 1)], isTrue);
       expect(savedGame(services).isLost, isFalse);
-      expect(minesMarked(tester), 'Mines marked  1 / 7');
+      expect(minesMarked(tester), '1 / 7');
 
       // The visible toggle: in Buoy mode a plain tap does the same.
-      expect(find.text('OFF'), findsOneWidget);
+      expect(buoyLampLit(tester), isFalse);
       await tester.tap(buoyButton);
       await tester.pumpAndSettle();
-      expect(find.text('ON'), findsOneWidget);
+      expect(buoyLampLit(tester), isTrue);
       expect(goalLine(tester), contains('Buoy mode'));
       await tapCell(tester, cellAt(b, 3, 0));
       expect(savedGame(services).flagged[cellAt(b, 3, 0)], isTrue);
       expect(savedGame(services).isLost, isFalse, reason: 'it is a mine');
-      expect(minesMarked(tester), 'Mines marked  2 / 7');
+      expect(minesMarked(tester), '2 / 7');
       // Tapping the buoy again lifts it.
       await tapCell(tester, cellAt(b, 3, 0));
-      expect(minesMarked(tester), 'Mines marked  1 / 7');
+      expect(minesMarked(tester), '1 / 7');
       await tapCell(tester, cellAt(b, 3, 0));
 
       // Back to sweeping: the buoys protect their tiles.
       await tester.tap(sweepButton);
       await tester.pumpAndSettle();
-      expect(find.text('OFF'), findsOneWidget);
+      expect(buoyLampLit(tester), isFalse);
       await tapCell(tester, cellAt(b, 1, 1));
       expect(savedGame(services).isLost, isFalse);
 
@@ -338,10 +346,10 @@ void main() {
       for (final cell in closed.take(7)) {
         await holdCell(tester, cell);
       }
-      expect(minesMarked(tester), 'Mines marked  7 / 7');
+      expect(minesMarked(tester), '7 / 7');
       expect(find.byType(WinScreen), findsNothing, reason: 'all seven wrong');
       await holdCell(tester, closed[7]);
-      expect(minesMarked(tester), 'Mines marked  7 / 7');
+      expect(minesMarked(tester), '7 / 7');
       expect(goalLine(tester), 'All 7 buoys are out. Lift one to move it.');
       await closeApp(tester);
     });
@@ -359,18 +367,20 @@ void main() {
         await holdCell(tester, mine);
       }
       expect(find.byType(WinScreen), findsNothing);
-      expect(minesMarked(tester), 'Mines marked  6 / 7');
+      expect(minesMarked(tester), '6 / 7');
 
       await tester.longPressAt(cellOnScreen(tester, mines.last));
       await tester.pump(const Duration(milliseconds: 200));
       // The all-clear sweep plays on the board first.
       expect(find.byType(WinScreen), findsNothing);
       expect(goalLine(tester), 'All clear. The ship is safe.');
-      expect(minesMarked(tester), 'Mines marked  7 / 7');
+      expect(minesMarked(tester), '7 / 7');
       await tester.pumpAndSettle();
 
       expect(find.byType(WinScreen), findsOneWidget);
       expect(find.text('Waters cleared'), findsOneWidget);
+      // The ship fires flares, with a buoy over every mine.
+      expect(tester.widget<HeroSea>(find.byType(HeroSea)).victory, isTrue);
       expect(
         find.text('Every mine is marked and the ship is safe.'),
         findsOneWidget,
@@ -383,7 +393,7 @@ void main() {
 
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
-      expect(find.text(gameTitle), findsOneWidget);
+      expect(find.text(gameTitle.toUpperCase()), findsOneWidget);
       expect(find.textContaining('Continue'), findsNothing);
       await closeApp(tester);
     });
@@ -399,10 +409,10 @@ void main() {
         await tapCell(tester, cell);
       }
       expect(find.byType(WinScreen), findsNothing);
-      expect(minesMarked(tester), 'Mines marked  0 / 7');
+      expect(minesMarked(tester), '0 / 7');
       await tester.tapAt(cellOnScreen(tester, safe.last));
       await tester.pump(const Duration(milliseconds: 200));
-      expect(minesMarked(tester), 'Mines marked  7 / 7', reason: 'auto-placed');
+      expect(minesMarked(tester), '7 / 7', reason: 'auto-placed');
       await tester.pumpAndSettle();
       expect(find.text('Waters cleared'), findsOneWidget);
 
@@ -434,7 +444,7 @@ void main() {
       await tester.tap(buoyButton, warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(hiddenSafeCells(savedGame(services)), hasLength(18));
-      expect(find.text('ON'), findsNothing);
+      expect(buoyLampLit(tester), isFalse);
 
       await tester.tap(find.text('Resume'));
       await tester.pumpAndSettle();
@@ -467,7 +477,7 @@ void main() {
       await tester.tap(find.textContaining('Continue'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(minesMarked(tester), 'Mines marked  1 / 7');
+      expect(minesMarked(tester), '1 / 7');
       expect(clock(tester), time, reason: 'picks up where it stopped');
       expect(saved.revealed[cellAt(b, 0, 0)], isTrue);
       expect(saved.flagged[cellAt(b, 1, 1)], isTrue);
@@ -564,6 +574,100 @@ void main() {
       expect(find.text('Waters cleared'), findsOneWidget);
       await closeApp(tester);
     });
+
+    testWidgets(
+      'Reduce motion in Settings does the same as the phone setting',
+      (tester) async {
+        usePhoneScreen(tester);
+        final services = await player();
+        final game = MineGame(ringBoard());
+        await openSaved(tester, services, game);
+
+        // Switch it on from the game's own settings button.
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(find.text('Reduce motion'), 200);
+        expect(services.settings.reduceMotion, isFalse, reason: 'starts off');
+        await tester.tap(find.text('Reduce motion'));
+        await tester.pumpAndSettle();
+        expect(services.settings.reduceMotion, isTrue);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        final board = tester.getRect(find.byType(MinefieldBoard));
+        await tester.tapAt(cellOnScreen(tester, minesOf(game.board).first));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('The ship is lost'), findsOneWidget);
+        expect(tester.getRect(find.byType(MinefieldBoard)), board);
+        await closeApp(tester);
+      },
+    );
+  });
+
+  group('for screen readers', () {
+    /// Where a semantics node is on screen.
+    Rect onScreen(WidgetTester tester, String label) {
+      final node = find.semantics.byLabel(label).evaluate().single;
+      var rect = node.rect;
+      for (SemanticsNode? n = node; n != null; n = n.parent) {
+        final transform = n.transform;
+        if (transform != null) {
+          rect = MatrixUtils.transformRect(transform, rect);
+        }
+      }
+      final ratio = tester.view.devicePixelRatio;
+      return Rect.fromLTRB(
+        rect.left / ratio,
+        rect.top / ratio,
+        rect.right / ratio,
+        rect.bottom / ratio,
+      );
+    }
+
+    testWidgets('every tile is announced where it is drawn, also after the '
+        'game-over panel has come and gone', (tester) async {
+      usePhoneScreen(tester);
+      final semantics = tester.ensureSemantics();
+      final services = await player();
+      final game = MineGame(ringBoard());
+      await openSaved(tester, services, game);
+      final b = game.board;
+
+      void expectInPlace(int cell, String label) {
+        final rect = onScreen(tester, label);
+        final center = cellOnScreen(tester, cell);
+        expect((rect.center - center).distance, lessThan(1.5), reason: label);
+        expect(
+          rect.width,
+          closeTo(
+            tester.getSize(find.byType(MinefieldBoard)).width / b.columns,
+            1,
+          ),
+        );
+      }
+
+      expectInPlace(cellAt(b, 0, 0), 'Row 1, column 1: deep water');
+      expectInPlace(cellAt(b, 6, 6), 'Row 7, column 7: deep water');
+      expectInPlace(cellAt(b, 2, 1), 'Row 3, column 2: 2');
+      expect(find.semantics.byLabel('Mines marked: 0 of 7'), findsOne);
+      expect(find.semantics.byLabel('Buoy mode, off'), findsOne);
+
+      // Lose, take the extra life, and look again.
+      await tapCell(tester, cellAt(b, 1, 1));
+      expect(find.text('The ship is lost'), findsOneWidget);
+      await tester.tap(extraLifeButton);
+      await tester.pumpAndSettle();
+      expectInPlace(cellAt(b, 1, 1), 'Row 2, column 2: buoy');
+      expectInPlace(cellAt(b, 0, 0), 'Row 1, column 1: deep water');
+      expectInPlace(cellAt(b, 6, 6), 'Row 7, column 7: deep water');
+      expect(
+        find.semantics.byLabel('Mines marked: 1 of 7. Ship repaired'),
+        findsOne,
+      );
+      await closeApp(tester);
+      semantics.dispose();
+    });
   });
 
   group('game over', () {
@@ -603,6 +707,61 @@ void main() {
       await closeApp(tester);
     });
 
+    testWidgets('shows the wreck where there is room, and every button on '
+        'every phone', (tester) async {
+      double wreckHeight() =>
+          tester.getSize(find.byKey(OverlayPanel.pictureKey)).height;
+      Future<void> loseA(String level, Size phone) async {
+        usePhoneScreen(tester, size: phone);
+        final services = await player();
+        await tester.pumpWidget(
+          MinefieldApp(services: services, clock: () => today),
+        );
+        await tester.pumpAndSettle();
+        await startGame(tester, level);
+        await tapCell(tester, minesOf(savedGame(services).board).first);
+        final reason = '$level on $phone';
+        expect(find.text('The ship is lost'), findsOneWidget, reason: reason);
+        final panel = tester.getRect(find.byType(GameOverPanel));
+        for (final button in [extraLifeButton, tryAgainButton, newGameButton]) {
+          final rect = tester.getRect(button);
+          expect(rect.top, greaterThanOrEqualTo(panel.top), reason: reason);
+          expect(rect.bottom, lessThanOrEqualTo(panel.bottom), reason: reason);
+        }
+        // The panel hides the whole sea and stays clear of the controls.
+        final sea = tester.getRect(find.byType(MinefieldBoard));
+        expect(panel.top, lessThanOrEqualTo(sea.top), reason: reason);
+        expect(panel.bottom, greaterThanOrEqualTo(sea.bottom), reason: reason);
+        expect(panel.left, sea.left, reason: reason);
+        expect(panel.right, sea.right, reason: reason);
+        expect(
+          panel.bottom,
+          lessThanOrEqualTo(tester.getRect(sweepButton).top),
+          reason: reason,
+        );
+      }
+
+      for (final level in ['Easy', 'Medium', 'Hard']) {
+        await loseA(level, const Size(390, 844));
+        expect(wreckHeight(), greaterThan(40), reason: level);
+        final wreck = find.descendant(
+          of: find.byType(GameOverPanel),
+          matching: find.byType(ShipPicture),
+        );
+        expect(tester.widget<ShipPicture>(wreck).damage, 1);
+        await closeApp(tester);
+      }
+
+      // Narrower and shorter phones: the buttons come before the picture.
+      // (The test font is wider than the real one, so the text takes
+      // more lines here than on a phone.)
+      for (final phone in const [Size(375, 667), Size(360, 740)]) {
+        await loseA('Easy', phone);
+        expect(wreckHeight(), 0, reason: '$phone');
+        await closeApp(tester);
+      }
+    });
+
     testWidgets('"New game" leaves the wreck for a fresh board', (
       tester,
     ) async {
@@ -618,7 +777,7 @@ void main() {
       final fresh = savedGame(services);
       expect(fresh.isLost, isFalse);
       expect(fresh.board.columns, 9, reason: 'a real Easy board');
-      expect(minesMarked(tester), 'Mines marked  0 / 10');
+      expect(minesMarked(tester), '0 / 10');
 
       // The lost game did not save itself over the new one on its way out.
       await tester.pageBack();
@@ -890,6 +1049,33 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
       }
+      await closeApp(tester);
+    });
+
+    testWidgets('on a phone with a notch and a home bar, Hard still fits '
+        'whole', (tester) async {
+      // An iPhone 14: 390x844 with 47 points taken at the top and 34 at
+      // the bottom.
+      usePhoneScreen(tester);
+      tester.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
+      tester.view.viewPadding = const FakeViewPadding(
+        top: 47 * 3,
+        bottom: 34 * 3,
+      );
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      final services = await player();
+      await tester.pumpWidget(
+        MinefieldApp(services: services, clock: () => today),
+      );
+      await tester.pumpAndSettle();
+      await startGame(tester, 'Hard');
+      expect(find.byKey(const ValueKey('minefield-pan')), findsNothing);
+      final board = tester.widget<MinefieldBoard>(find.byType(MinefieldBoard));
+      expect(board.cellSize, greaterThanOrEqualTo(MinefieldView.minFitCell));
+      final sea = tester.getRect(find.byType(MinefieldBoard));
+      expect(sea.bottom, lessThanOrEqualTo(tester.getRect(sweepButton).top));
+      expect(tester.getRect(sweepButton).bottom, lessThanOrEqualTo(844 - 34));
       await closeApp(tester);
     });
 

@@ -15,6 +15,8 @@ class SettingsScreen extends StatelessWidget {
       adsRemovedMessage:
           'Thanks! No ads, and sonar scans and the ship repair are free.',
       largerTextSubtitle: 'Bigger sonar numbers and text',
+      // The sea moves and mines explode: let players calm it down.
+      reduceMotionToggle: true,
     );
   }
 }
