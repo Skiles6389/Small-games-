@@ -1,3 +1,4 @@
+import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
@@ -11,30 +12,12 @@ Future<void> openGame(
 }) async {
   final navigator = Navigator.of(context);
   final ready = await controller;
-  final route = PageRouteBuilder<void>(
-    transitionDuration: const Duration(milliseconds: 280),
-    reverseTransitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (_, _, _) => GameScreen(controller: ready),
-    transitionsBuilder: (_, animation, _, child) => fadeSlide(animation, child),
+  final route = calmPageRoute<void>(
+    builder: (_) => GameScreen(controller: ready),
   );
   if (replace) {
     await navigator.pushReplacement(route);
   } else {
     await navigator.push(route);
   }
-}
-
-/// The app's gentle page transition: fade in while rising slightly.
-Widget fadeSlide(Animation<double> animation, Widget child) {
-  final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-  return FadeTransition(
-    opacity: curved,
-    child: SlideTransition(
-      position: Tween(
-        begin: const Offset(0, 0.03),
-        end: Offset.zero,
-      ).animate(curved),
-      child: child,
-    ),
-  );
 }

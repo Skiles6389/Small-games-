@@ -4,6 +4,7 @@
 /// `import 'package:game_core/game_core.dart';`
 library;
 
+export 'src/app/calm_game_app.dart';
 export 'src/daily/daily_puzzle.dart';
 export 'src/daily/streak_calendar.dart';
 export 'src/daily/streak_tracker.dart';
@@ -22,6 +23,10 @@ export 'src/rewards/streak_counter.dart';
 export 'src/rewards/streak_reward_plan.dart';
 export 'src/rewards/streak_rewards.dart';
 export 'src/rewards/streak_rewards_screen.dart';
+export 'src/screens/game_home_screen.dart';
+export 'src/screens/game_settings_screen.dart';
+export 'src/screens/game_stats_screen.dart';
+export 'src/screens/win_celebration_screen.dart';
 export 'src/services/game_services.dart';
 export 'src/settings/settings_controller.dart';
 export 'src/stats/stats_repository.dart';
@@ -30,7 +35,10 @@ export 'src/storage/save_slot.dart';
 export 'src/theme/calm_theme.dart';
 export 'src/theme/theme_picker.dart';
 export 'src/util/format.dart';
+export 'src/widgets/board_overlays.dart';
 export 'src/widgets/calm_confetti.dart';
 export 'src/widgets/how_to_play.dart';
+export 'src/widgets/page_transitions.dart';
 export 'src/widgets/results_card.dart';
+export 'src/widgets/round_action_button.dart';
 export 'src/widgets/text_scale.dart';

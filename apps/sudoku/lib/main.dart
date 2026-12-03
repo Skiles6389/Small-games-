@@ -13,6 +13,9 @@ Future<void> main() async {
   // Phones get real (for now: test) AdMob ads; the web gets placeholders.
   final services = await GameServices.create(
     gameId: SudokuGenerator.gameId,
+    // Sudoku was the first game, and its players' settings are saved under
+    // the plain shared name. Keep reading them from there.
+    ownSettings: false,
     adConfig: sudokuAdConfig,
   );
   runApp(SudokuApp(services: services));

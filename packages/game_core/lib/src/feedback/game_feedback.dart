@@ -19,6 +19,9 @@ enum FeedbackEvent {
 
   /// The puzzle was finished.
   complete,
+
+  /// Something blew up (the one loud moment a game may have).
+  explode,
 }
 
 /// Makes the phone vibrate. Behind an interface so tests can record calls.
@@ -38,6 +41,7 @@ class SystemHaptics implements HapticsDriver {
       FeedbackEvent.place => HapticFeedback.lightImpact(),
       FeedbackEvent.error => HapticFeedback.mediumImpact(),
       FeedbackEvent.complete => HapticFeedback.mediumImpact(),
+      FeedbackEvent.explode => HapticFeedback.heavyImpact(),
     };
     // A platform that can't vibrate must never break a move.
     unawaited(call.catchError((Object _) {}));
@@ -71,6 +75,7 @@ class GameFeedback {
     FeedbackEvent.place: GameSounds.place,
     FeedbackEvent.error: GameSounds.error,
     FeedbackEvent.complete: GameSounds.complete,
+    FeedbackEvent.explode: GameSounds.boom,
   };
 
   final SettingsController settings;

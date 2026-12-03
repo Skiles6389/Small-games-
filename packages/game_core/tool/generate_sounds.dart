@@ -4,9 +4,10 @@
 //
 //     dart run tool/generate_sounds.dart
 //
-// Every sound is a handful of sine tones with a gentle fade, written as a
-// small 16-bit mono WAV file. Nothing is recorded or downloaded, so the
-// sounds are free to ship. Change the numbers below and re-run to retune.
+// Every sound is a handful of sine tones with a gentle fade (the boom adds
+// some filtered noise), written as a small 16-bit mono WAV file. Nothing is
+// recorded or downloaded, so the sounds are free to ship. Change the numbers
+// below and re-run to retune. Running it again gives the same files.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -23,6 +24,7 @@ class Tone {
     this.gain = 1,
     this.attack = 0.006,
     this.shimmer = 0.18,
+    this.held = false,
   });
 
   final double frequency;
@@ -32,12 +34,18 @@ class Tone {
   final double attack;
   final double shimmer;
 
+  /// False rings out like a bell. True holds the note (like a horn) and
+  /// lets it go near the end.
+  final bool held;
+
   double sampleAt(double time) {
     final t = time - start;
     if (t < 0 || t > length) return 0;
     final fadeIn = t < attack ? t / attack : 1.0;
     // Exponential decay that reaches silence exactly at the end.
-    final fadeOut = math.exp(-5 * t / length) * (1 - t / length);
+    final fadeOut = held
+        ? 1 - math.pow(t / length, 4).toDouble()
+        : math.exp(-5 * t / length) * (1 - t / length);
     final wave =
         math.sin(2 * math.pi * frequency * t) +
         shimmer * math.sin(2 * math.pi * frequency * 2 * t);
@@ -45,8 +53,58 @@ class Tone {
   }
 }
 
-Uint8List render(List<Tone> tones, {double peak = 0.5}) {
-  final seconds = tones.map((t) => t.start + t.length).reduce(math.max);
+/// A distant explosion: a thump that drops in pitch, under a burst of
+/// low-passed noise that rolls away. Kept soft and dull on purpose.
+class Rumble {
+  const Rumble({
+    required this.length,
+    this.startFrequency = 110,
+    this.endFrequency = 38,
+    this.noise = 0.9,
+  });
+
+  final double length;
+  final double startFrequency;
+  final double endFrequency;
+  final double noise;
+
+  Float64List samples() {
+    final count = (length * sampleRate).ceil();
+    final out = Float64List(count);
+    // A tiny fixed-seed generator, so the file is the same on every run.
+    var state = 0x2F6E2B1;
+    double nextNoise() {
+      state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+      return state / 0x3FFFFFFF - 1;
+    }
+
+    var phase = 0.0;
+    var low = 0.0;
+    for (var i = 0; i < count; i++) {
+      final t = i / sampleRate;
+      final life = t / length;
+      final fadeIn = t < 0.004 ? t / 0.004 : 1.0;
+      final thumpFade = math.exp(-4.5 * life) * (1 - life);
+      final noiseFade = math.exp(-3 * life) * (1 - life);
+      final frequency =
+          endFrequency + (startFrequency - endFrequency) * math.exp(-9 * life);
+      phase += 2 * math.pi * frequency / sampleRate;
+      // The filter closes as the sound rolls away, so it gets duller.
+      final openness = 0.008 + 0.07 * math.exp(-5 * life);
+      low += openness * (nextNoise() - low);
+      out[i] =
+          fadeIn * (thumpFade * math.sin(phase) + noise * noiseFade * low * 4);
+    }
+    return out;
+  }
+}
+
+Uint8List render(List<Tone> tones, {double peak = 0.5, Rumble? rumble}) {
+  final extra = rumble?.samples();
+  final seconds = [
+    ...tones.map((t) => t.start + t.length),
+    if (rumble != null) rumble.length,
+  ].reduce(math.max);
   final count = (seconds * sampleRate).ceil();
   final samples = Float64List(count);
   var loudest = 0.0;
@@ -56,6 +114,7 @@ Uint8List render(List<Tone> tones, {double peak = 0.5}) {
     for (final tone in tones) {
       value += tone.sampleAt(time);
     }
+    if (extra != null && i < extra.length) value += extra[i];
     samples[i] = value;
     loudest = math.max(loudest, value.abs());
   }
@@ -104,6 +163,46 @@ void main() {
       Tone(783.99, start: 0.26, length: 0.9),
       Tone(1046.5, start: 0.39, length: 1.1, gain: 0.9),
     ], peak: 0.5),
+    // A ship's horn across the water: a short blast, then a long one. Two
+    // low notes a fifth apart, with slow starts so it never barks.
+    'horn.wav': render(const [
+      Tone(
+        155.56,
+        start: 0,
+        length: 0.38,
+        attack: 0.05,
+        shimmer: 0.4,
+        held: true,
+      ),
+      Tone(
+        233.08,
+        start: 0,
+        length: 0.38,
+        attack: 0.05,
+        shimmer: 0.25,
+        gain: 0.7,
+        held: true,
+      ),
+      Tone(
+        155.56,
+        start: 0.5,
+        length: 1.2,
+        attack: 0.07,
+        shimmer: 0.4,
+        held: true,
+      ),
+      Tone(
+        233.08,
+        start: 0.5,
+        length: 1.2,
+        attack: 0.07,
+        shimmer: 0.25,
+        gain: 0.7,
+        held: true,
+      ),
+    ], peak: 0.45),
+    // A far-off explosion.
+    'boom.wav': render(const [], peak: 0.5, rumble: const Rumble(length: 1.4)),
   };
 
   final folder = Directory('assets/sounds')..createSync(recursive: true);

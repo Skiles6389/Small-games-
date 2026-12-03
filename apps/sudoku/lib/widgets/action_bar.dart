@@ -36,37 +36,32 @@ class ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = CalmColors.of(context);
     return Row(
       children: [
-        _ActionButton(
+        RoundActionButton(
           key: const ValueKey('action-undo'),
           icon: Icons.undo_rounded,
           label: 'Undo',
           enabled: enabled && canUndo,
           onTap: onUndo,
         ),
-        _ActionButton(
+        RoundActionButton(
           key: const ValueKey('action-erase'),
           icon: Icons.backspace_outlined,
           label: 'Erase',
           enabled: enabled,
           onTap: onErase,
         ),
-        _ActionButton(
+        RoundActionButton(
           key: const ValueKey('action-notes'),
           icon: Icons.edit_outlined,
           label: 'Notes',
           enabled: enabled,
           active: notesMode,
-          badge: _Badge(
-            text: notesMode ? 'ON' : 'OFF',
-            filled: notesMode,
-            colors: colors,
-          ),
+          badge: ActionBadge(text: notesMode ? 'ON' : 'OFF', filled: notesMode),
           onTap: onToggleNotes,
         ),
-        _ActionButton(
+        RoundActionButton(
           key: const ValueKey('action-auto-notes'),
           icon: Icons.auto_fix_high_rounded,
           label: 'Auto notes',
@@ -74,127 +69,18 @@ class ActionBar extends StatelessWidget {
           enabled: enabled,
           onTap: onAutoNotes,
         ),
-        _ActionButton(
+        RoundActionButton(
           key: const ValueKey('action-hint'),
           icon: Icons.lightbulb_outline_rounded,
           label: 'Hint',
           enabled: enabled,
-          badge: !hintNeedsAd
-              ? null
-              : freeHints > 0
-              ? _Badge(text: '$freeHints FREE', filled: true, colors: colors)
-              : _Badge(text: 'AD', filled: false, colors: colors),
+          badge: ActionBadge.forHint(
+            needsAd: hintNeedsAd,
+            freeHints: freeHints,
+          ),
           onTap: onHint,
         ),
       ],
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.enabled = true,
-    this.active = false,
-    this.badge,
-    this.tooltip,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool enabled;
-  final bool active;
-  final Widget? badge;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CalmColors.of(context);
-    final fg = active ? colors.accent : colors.text;
-    final button = Opacity(
-      opacity: enabled ? 1 : 0.35,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: enabled ? onTap : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? colors.accent.withValues(alpha: 0.16)
-                          : colors.surface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: fg, size: 22),
-                  ),
-                  if (badge != null)
-                    Positioned(right: -8, top: -4, child: badge!),
-                ],
-              ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(fontSize: 12, color: fg),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    return Expanded(
-      child: tooltip == null
-          ? button
-          : Tooltip(message: tooltip!, child: button),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({
-    required this.text,
-    required this.filled,
-    required this.colors,
-  });
-
-  final String text;
-  final bool filled;
-  final CalmColors colors;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      decoration: BoxDecoration(
-        color: filled ? colors.accent : colors.surfaceHigh,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-          color: filled ? colors.background : colors.textMuted,
-        ),
-      ),
     );
   }
 }

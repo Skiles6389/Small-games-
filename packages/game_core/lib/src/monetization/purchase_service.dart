@@ -27,9 +27,14 @@ abstract class PurchaseService extends ChangeNotifier {
 /// Pretend store: buying always succeeds instantly and is remembered on the
 /// device. Nothing is charged and no store account is involved.
 class FakePurchaseService extends PurchaseService {
-  FakePurchaseService(this._store);
+  /// [storageKey] is where the purchase is remembered. The default is the
+  /// one name the first game used; see `GameServices.ownSettings`.
+  FakePurchaseService(this._store, {String storageKey = sharedStorageKey})
+    : _key = storageKey;
 
-  static const _key = 'purchases.removeAds';
+  static const sharedStorageKey = 'purchases.removeAds';
+
+  final String _key;
 
   final KeyValueStore _store;
   bool _adsRemoved = false;

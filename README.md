@@ -1,8 +1,14 @@
 # Small Games
 
 A family of small, calm mobile puzzle games built with [Flutter](https://flutter.dev).
-**Sudoku** is the first one. Minesweeper, nonograms, 2048, word puzzles and
-solitaire can follow, reusing the same shared building blocks.
+There are two so far, built from the same shared building blocks:
+
+- **Sudoku**
+- **Minefield: Naval Sweep** (a working title): minesweeper at sea. Your
+  ship sits in the middle of a minefield; mark every mine with a buoy to
+  keep it safe.
+
+Nonograms, 2048, word puzzles and solitaire can follow the same way.
 
 The games run offline. There are no accounts, no paid services and no
 secrets. On phones the games show ads from Google AdMob (for now only
@@ -12,15 +18,22 @@ clean interface, so the real one can be plugged in later.
 
 ---
 
-## Playtest link (no install needed)
+## Playtest links (no install needed)
 
-**<https://skiles6389.github.io/Small-games-/>** (works in any modern phone or desktop browser)
+| Game | Link |
+| --- | --- |
+| Sudoku | **<https://skiles6389.github.io/Small-games-/>** |
+| Minefield: Naval Sweep | **<https://skiles6389.github.io/Small-games-/minesweeper/>** |
 
-Open it in your phone's browser. To make it feel like an app, use *Share →
-Add to Home Screen* (iPhone, Safari) or *⋮ → Add to Home screen* (Android,
-Chrome). Your games, stats and streak are saved in that browser.
+They work in any modern phone or desktop browser. Open one in your phone's
+browser. To make it feel like an app, use *Share → Add to Home Screen*
+(iPhone, Safari) or *⋮ → Add to Home screen* (Android, Chrome). Your games,
+stats and streak are saved in that browser, separately for each game.
 
-Every push to `main` rebuilds and republishes it automatically. The workflow
+Sudoku keeps the address it has always had. Each further game is published
+in a folder of its own next to it.
+
+Every push to `main` rebuilds and republishes both automatically. The workflow
 is `.github/workflows/deploy-pages.yml`, and you can also run it by hand from
 the repo's *Actions* tab → *Deploy playtest to GitHub Pages* → *Run workflow*.
 After a deploy, a page that is already open may need a refresh to show the
@@ -47,28 +60,45 @@ Small-games-/
 │       ├── lib/src/daily/          daily puzzle seeds, streak + calendar screen
 │       ├── lib/src/rewards/        streak milestones, rewards screen, streak counter
 │       ├── lib/src/feedback/       light vibration + soft sound effects
-│       ├── lib/src/widgets/        confetti, results card, tutorial cards, text size
+│       ├── lib/src/app/            the app shell: theme, text size, first-run tutorial
+│       ├── lib/src/screens/        home, settings, statistics and "you won" screens
+│       ├── lib/src/widgets/        confetti, results card, tutorial cards, text size,
+│       │                           pause and game-over panels, round buttons
 │       ├── lib/src/monetization/   ads (AdMob on phones, placeholders on web) + purchases
 │       ├── lib/src/random/         random numbers that match on every device
 │       ├── lib/src/services/       bundles all of the above for an app
-│       ├── assets/sounds/          the three sound effects (tiny WAV files)
+│       ├── assets/sounds/          the five sound effects (tiny WAV files)
 │       ├── tool/                   script that generates the sounds
 │       └── test/
 └── apps/
-    └── sudoku/               ← the Sudoku app
+    ├── sudoku/               ← the Sudoku app
+    │   ├── lib/
+    │   │   ├── main.dart           app start-up
+    │   │   ├── app.dart            Sudoku inside the shared app shell
+    │   │   ├── engine/             puzzle generator, solver, difficulty grading
+    │   │   ├── game/               game rules, undo, notes, timer, saving
+    │   │   ├── screens/            game screen, tutorial cards, and thin wrappers
+    │   │   │                       around the shared home/settings/stats/win screens
+    │   │   └── widgets/            board, number pad, action buttons
+    │   ├── test/                   unit + widget tests
+    │   └── web/  android/  ios/    platform folders made by Flutter
+    └── minesweeper/          ← Minefield: Naval Sweep
         ├── lib/
-        │   ├── main.dart           app start-up
-        │   ├── app.dart            theme + first screen
-        │   ├── engine/             puzzle generator, solver, difficulty grading
-        │   ├── game/               game rules, undo, notes, timer, saving
-        │   ├── screens/            home, game, win, stats, settings, tutorial
-        │   └── widgets/            board, number pad, action buttons
+        │   ├── branding.dart       the game's name (the one place to rename it)
+        │   ├── ad_config.dart      its ad ids (test ids for now)
+        │   ├── engine/             board sizes, mine laying, the no-guess solver
+        │   ├── game/               game rules, buoys, extra life, timer, saving
+        │   ├── screens/            game screen, tutorial cards, and thin wrappers
+        │   │                       around the shared home/settings/stats/win screens
+        │   └── widgets/            the sea, the ship, mines, buoys, explosions,
+        │                           the home picture, hull-plate panels and buttons
         ├── test/                   unit + widget tests
-        ├── web/  android/  ios/    platform folders made by Flutter
+        ├── tool/                   copies the game's name into the platform files
+        └── web/  android/  ios/    platform folders made by Flutter
 ```
 
 Rule of thumb: if a future game could use it, it goes in `game_core`.
-If only Sudoku needs it, it stays in `apps/sudoku`.
+If only one game needs it, it stays in that game's folder.
 
 ---
 
@@ -93,7 +123,7 @@ If only Sudoku needs it, it stays in `apps/sudoku`.
 The quickest way to try changes:
 
 ```bash
-cd apps/sudoku
+cd apps/sudoku          # or: cd apps/minesweeper
 flutter run -d chrome
 ```
 
@@ -103,13 +133,15 @@ to reload your code changes instantly, or `q` to quit.
 Tip: in Chrome, open DevTools (F12), click the phone icon, and pick a phone
 size to see the game in portrait, the way it looks on a phone.
 
-**Keyboard shortcuts (browser):** `1`–`9` enter a number, arrow keys move,
-`Backspace` erases, `N` toggles notes, `Z` undoes.
+**Keyboard shortcuts (browser), Sudoku:** `1`–`9` enter a number, arrow keys
+move, `Backspace` erases, `N` toggles notes, `Z` undoes.
+**Minefield:** `F` (or `B`) switches between sweeping and dropping buoys, `P`
+pauses. With a mouse, click to sweep and click-and-hold to drop a buoy.
 
 ### Make a web build you can share
 
 ```bash
-cd apps/sudoku
+cd apps/sudoku          # or: cd apps/minesweeper
 flutter build web
 cd build/web
 python3 -m http.server 8080
@@ -133,10 +165,13 @@ any free static host (GitHub Pages, Netlify, Cloudflare Pages, and so on).
 4. Run:
 
    ```bash
-   cd apps/sudoku
+   cd apps/sudoku       # or: cd apps/minesweeper
    flutter devices      # your phone should be listed
    flutter run          # installs and starts the game on the phone
    ```
+
+The two games are separate apps (`com.smallgames.sudoku` and
+`com.smallgames.minesweeper`), so both can be installed side by side.
 
 To build an installable file instead, run `flutter build apk`. The file ends
 up in `build/app/outputs/flutter-apk/app-release.apk`.
@@ -144,10 +179,11 @@ up in `build/app/outputs/flutter-apk/app-release.apk`.
 ### iPhone (needs a Mac)
 
 1. Install Xcode from the Mac App Store and run `flutter doctor`.
-2. Open `apps/sudoku/ios/Runner.xcworkspace` in Xcode. Select *Runner* →
+2. Open `apps/sudoku/ios/Runner.xcworkspace` (or the one in
+   `apps/minesweeper`) in Xcode. Select *Runner* →
    *Signing & Capabilities*, then choose your (free) Apple ID as the *Team*.
 3. Plug in the iPhone, trust the computer, then run `flutter run` from
-   `apps/sudoku`. The first time, you may need to trust the developer on the
+   the game's folder. The first time, you may need to trust the developer on the
    phone under *Settings → General → VPN & Device Management*.
 
 ---
@@ -166,6 +202,11 @@ flutter test
 cd ../../apps/sudoku
 flutter analyze
 flutter test
+
+# Minefield app
+cd ../minesweeper
+flutter analyze
+flutter test
 ```
 
 The tests check that every generated puzzle has **exactly one solution**,
@@ -178,21 +219,31 @@ tutorial, ads (the extra life, the banner never overlapping the game, the
 consent order), and that every screen still fits small phones with larger
 text switched on.
 
-To check that the phone builds still compile (CI does this too):
+The Minefield tests check that every board has the right number of mines,
+that nothing is ever mined next to the ship, that every board can be
+finished from the ship without guessing, and that the daily board is the
+same for everyone. They cover the rules (open water flooding, buoys,
+sweeping around a number, both ways to win, hitting a mine, the one extra
+life), saving and resuming, stats and the daily streak, and the screens: a
+brand-new player who has touched no setting, the banner never overlapping
+the sea or the buttons, the full-screen ad after every third finished game,
+and small phones.
+
+To check that the phone builds still compile (CI does this too), in either
+game's folder:
 
 ```bash
-cd apps/sudoku
 flutter build apk --debug                 # Android
 flutter build ios --debug --no-codesign   # iPhone, on a Mac
 ```
 
 To confirm the web version generates the same daily puzzle as phones, run the
-engine tests inside Chrome:
+engine tests inside Chrome (CI does this for Minefield):
 `flutter test --platform chrome test/engine_test.dart`.
 
 ---
 
-## What's in version 1
+## Sudoku: what's in version 1
 
 - **Puzzle generator and solver.** Every puzzle has exactly one solution.
   There are 4 levels: Easy (about 40 starting numbers), Medium (about 32),
@@ -210,7 +261,7 @@ engine tests inside Chrome:
 - **Auto-save.** Your game is saved after every move and when you leave the
   app, so you can resume with "Continue".
 
-## What the polish round added
+## Sudoku: what the polish round added
 
 - **Feedback.** A light vibration when you place a number, make a mistake or
   finish (on by default), and soft sound effects (off by default). Each has
@@ -297,8 +348,9 @@ recolor a theme, edit `CalmColors` and `CalmThemes` in
 
 ### Changing the sounds
 
-The three sounds are made by a small script from plain tones (no recordings,
-so nothing to license). To retune them, edit the numbers in
+The five sounds (a tick, a mistake, a win chime, a far-off boom and a
+ship's horn) are made by a small script from plain tones and filtered
+noise (no recordings, so nothing to license). To retune them, edit the numbers in
 `packages/game_core/tool/generate_sounds.dart` and run:
 
 ```bash
@@ -306,9 +358,154 @@ cd packages/game_core
 dart run tool/generate_sounds.dart
 ```
 
+## Minefield: Naval Sweep
+
+Minesweeper, at sea. "Minefield: Naval Sweep" is a working title (see
+"Renaming the game" below). All the art is drawn by the game itself from
+simple shapes, and the sounds are generated, so there is nothing to license.
+The look is described under "How Minefield looks and moves" below.
+
+**The aim:** your ship sits in the middle of a minefield. Find every mine
+and mark it with a buoy, so the ship is safe from the blast.
+
+- **The ship starts in clear water.** There is never a mine under the ship
+  or touching it, and the water around it is already open when the game
+  starts (it spreads out from the ship). So there is no unlucky first move.
+- **Sonar numbers.** A number on clear water says how many mines touch that
+  tile.
+- **Sweep and mark.** Tap deep water to sweep it. Hold a tile to drop a
+  buoy, or switch on **Buoy** (the button under the sea) and tap. Tap a
+  buoy the same way to lift it. Tap a number that has all its buoys in place
+  to sweep the rest around it.
+- **Mines marked X / N** at the top counts the buoys. There are exactly as
+  many buoys as mines.
+- **Winning.** The sea is cleared as soon as *either* every mine carries a
+  buoy (and no buoy is in the wrong place) *or* every safe tile is swept.
+  Buoys in the wrong place do not count. On a win the game puts the missing
+  buoys out itself, and the screen says "Waters cleared".
+- **Hitting a mine** sets off the whole field: a chain of explosions ripples
+  out across every mine, the screen shakes, the phone thumps (and booms, if
+  sound is on) and the ship is lost. The panel that follows offers **"Watch
+  a video for an extra life"**: the ship is repaired, the mine that went off
+  gets a buoy, and the same board carries on. There is **one extra life per
+  board**. "Try again" starts the same board over; "New game" deals a new
+  one.
+- **Sonar scan** (the third button) clears one safe tile. It uses a free
+  hint from the daily streak if there is one, otherwise a video.
+- **No guessing.** Every board is checked by a solver before it is handed
+  out: it can be finished from the ship by reasoning alone. Easy boards
+  never need more than one number looked at; Medium and Hard sometimes need
+  two neighbouring numbers compared.
+- **Daily minefield.** The same Medium board for everyone each day. It uses
+  the same streak, rewards, calendar and color themes as Sudoku (each game
+  keeps its own streak).
+- Statistics per size, pause (which covers the sea), and the game in
+  progress is saved and can be continued.
+
+| Size | Sea | Mines |
+| --- | --- | --- |
+| Easy | 9 × 9 | 10 |
+| Medium | 11 × 15 | 24 |
+| Hard | 13 × 17 | 40 |
+
+The sides are odd numbers so the ship can sit exactly in the middle. On a
+normal phone every size is shown whole. Only if that would make the tiles
+too small to tap (a big sea on a small phone) does the sea become one you
+drag around and pinch to zoom.
+
+### How Minefield looks and moves
+
+- **The ship** is a modern destroyer seen from above, in naval grey: a
+  sharp bow, a gun on the foredeck, missile hatches, a stepped
+  superstructure with bridge windows, a mast with aerials and a radar that
+  turns, two funnels, orange boats amidships, and a flight deck aft with
+  its landing circle and her number, 71. She throws a soft shadow on the
+  water, a bow wave and a wake, and bobs gently. Lost, she is broken in
+  two, burning and smoking; after the extra life she carries a
+  primer-colored repair plate. (She is about four and a half times as long
+  as she is wide. A real destroyer is nearer nine, but she has three tiles
+  to fill and has to stay readable on the smallest board.)
+  The "ship is lost" panel shows the wreck too, wherever it has room for
+  the picture without crowding its buttons (on the smallest phones it is
+  left out).
+- **The sea** is blue: deep blue where it is unswept, with small wave
+  marks, and a lighter blue-green where it is swept, with a pale edge of
+  foam where the two meet. It keeps a tint of the player's color theme. It
+  moves: slow wave crests, a band of light drifting across and the odd
+  glint on clear water. A sonar pulse spreads from the ship every few
+  seconds and on every sweep.
+- **Sonar numbers** are each lightened as far as it takes to stand out
+  from the brightest swept water by at least 3.6 to 1 (the usual measure
+  of contrast; 3 to 1 is the accepted minimum for large bold text), and
+  carry a dark edge. `test/palette_test.dart` checks this, and that buoys,
+  mines and the ship stand out too, in every color theme.
+- **Mines** are steel balls with horns and a mooring chain; **buoys** are
+  red and white with a lamp and a small flag, and bob.
+- **The explosion** takes just under two seconds: a flash, then each mine
+  goes up in turn (fireball, shock ring, spray, debris, smoke) and last of
+  all the ship.
+- **Waters cleared:** a wide sonar sweep, signal flares from the ship as
+  she gets under way, and (with sound on) her horn. The results screen
+  shows her firing flares with a buoy floating over every mine.
+- **Navy styling:** stencilled headings, a top bar, counter and buttons
+  that look like riveted hull plate, and a home-screen picture of the ship
+  at night from the side (raked bow, her number on the hull, a black band
+  at the waterline, rails, boats, bow wave and wake) with moored mines
+  below her.
+
+**Reduce motion.** Settings → Accessibility → *Reduce motion* gives a still
+sea with no shaking, flashing or flares; a mine then simply ends the game.
+The phone's own "reduce motion" setting does the same without being asked.
+
+**Keeping it quick.** A moving sea must not make the game sluggish:
+
+- The sea itself (hundreds of tiles and numbers) is drawn into one picture
+  and only redrawn when the game changes. Each frame is that picture plus
+  the few things that move.
+- The ship is some eighty shapes. She is drawn once into a picture as
+  well (another for the wreck), and each frame moves that picture; only
+  her radar, her lights and the foam round her are drawn live.
+- Waves are drawn about thirty times a second, not sixty. Explosions and
+  other short animations run at full speed.
+- Nothing moves that can not be seen: the sea rests while the game is
+  paused or over, and the home picture rests under another screen.
+- If a phone still can not keep up (fewer than about twenty pictures a
+  second for a few seconds), the sea stops moving for that game, so taps
+  stay quick.
+
+The automated tests switch the endless motion off
+(`apps/minesweeper/test/flutter_test_config.dart`), because tests wait for
+everything to come to rest. `test/sea_motion_test.dart` switches it back on
+and checks when it runs and when it stops.
+
+### Renaming the game
+
+The name is in one place: **`apps/minesweeper/lib/branding.dart`**. Change
+it there, then run this once from `apps/minesweeper`:
+
+```bash
+dart run tool/apply_branding.dart
+```
+
+That copies the name into the four files phones and browsers read before
+the game starts (the Android and iOS app name, the web page title and the
+web "add to home screen" name). A test fails if they are left behind. The
+folder name, the package name and the app ids do not contain the title, so
+they never have to change.
+
+### What Minefield shares with Sudoku
+
+Everything except the game itself comes from `game_core`: the app shell and
+color themes, the home screen with the daily card and streak counter, the
+settings, statistics and "you won" screens, the pause and game-over panels,
+the tutorial cards, streaks and rewards, stats, saving, vibration and sound,
+and all of the ads. Minefield's own code is the board generator and solver,
+the rules, the game screen and the drawing of the sea.
+
 ## Ads
 
-What players see:
+What players see (the examples are from Sudoku; Minefield is noted where it
+differs):
 
 - **A small banner** in its own strip at the top of the game screen. It
   never covers the board, the number pad or the buttons, and it sits away
@@ -326,9 +523,14 @@ What players see:
 - **Hints** cost a video too, unless there is a free hint from the daily
   streak, which is always used first.
 - **A full-screen ad** after every third win, shown when leaving the results
-  screen. Never during a puzzle and never over the celebration.
+  screen. Never during a puzzle and never over the celebration. In
+  Minefield a lost game counts as a finished game too, so there it is every
+  third finished game, shown when moving on from the results or from the
+  "ship is lost" panel.
 - **Remove Ads** (in Settings) switches all of it off: no banner, no
   full-screen ads, and hints and the extra life need no video.
+- **In Minefield** the extra life is offered when a mine goes off (it
+  repairs the ship), and the video-or-free-hint button is the sonar scan.
 
 Where the ads come from:
 
@@ -357,6 +559,9 @@ Privacy, on phones:
 Until these steps are done the phone apps only show Google's test ads and
 earn nothing. Everything here is free.
 
+Sudoku and Minefield are two separate apps, so steps 2 to 4 are done once
+for each game. One AdMob account covers both.
+
 1. **Create an AdMob account** at <https://admob.google.com> with a Google
    account.
 2. **Add the app twice** in AdMob (*Apps → Add app*): once for Android, once
@@ -371,6 +576,8 @@ earn nothing. Everything here is free.
    Then delete the test named "for now, only Google's official test ids" in
    `apps/sudoku/test/ad_config_test.dart` and run `flutter test`: the other
    tests in that file fail if the three files disagree.
+   For Minefield the same three files and the same test are under
+   `apps/minesweeper/`.
 5. **Set up the consent message** in AdMob under *Privacy & messaging*:
    create and publish the *European regulations* message (and the *US
    states* one if you want it). Until a message is published, no consent
@@ -417,35 +624,56 @@ game gets it by passing its own `AdConfig` to `GameServices.create`.
 
 ## Adding the next game
 
+Minefield was added this way; `apps/minesweeper` is the example to copy from.
+
 1. From `apps/`, run
-   `flutter create --platforms android,ios,web --empty minesweeper`.
-2. Add `apps/minesweeper` to the `workspace:` list in the top-level
+   `flutter create --platforms android,ios,web --empty <game>`.
+2. Add `apps/<game>` to the `workspace:` list in the top-level
    `pubspec.yaml`.
-3. In `apps/minesweeper/pubspec.yaml`, add `resolution: workspace`, and add
+3. In `apps/<game>/pubspec.yaml`, add `resolution: workspace`, and add
    `game_core: {path: ../../packages/game_core}` under `dependencies`.
-4. In `main.dart`, call `GameServices.create(gameId: 'minesweeper')` (add
-   `adConfig:` with the game's own AdMob ids to get real ads on phones, and
-   copy the AdMob entries from Sudoku's `AndroidManifest.xml` and
-   `Info.plist`) and wrap
-   the app in `GameServicesScope` and `CalmTheme.build()`, just like
-   `apps/sudoku/lib/main.dart` and `app.dart` do.
+4. In `main.dart`, call
+   `GameServices.create(gameId: '<game>', ownSettings: true, adConfig: ...)`.
+   **`ownSettings: true` matters:** on the web all the games are served from
+   one site and share its storage, so each game after Sudoku keeps its
+   settings under its own name. (Sudoku passes `false`, to keep reading the
+   settings its players already have.) Copy the AdMob entries from
+   Minefield's `AndroidManifest.xml` and `Info.plist`.
+5. Build the app from the shared pieces: `CalmGameApp` (theme, text size,
+   first-run tutorial) with a `GameHomeScreen`, and thin wrappers around
+   `GameSettingsScreen`, `GameStatsScreen` and `WinCelebrationScreen`.
+   What is left to write is the game: its rules, its board and its game
+   screen.
+6. Publish it: in `.github/workflows/deploy-pages.yml` add a build step with
+   `--base-href "/<repo>/<game>/"` and copy its `build/web` into
+   `site/<game>`. In `.github/workflows/ci.yml` add its analyze, test and
+   build steps.
 
 Settings, stats, streaks, saves, ads and the look then work the same way.
 These ready-made pieces can be dropped into the new game too:
 
 | Want | Use |
 | --- | --- |
+| The app shell | `CalmGameApp(services:, title:, tutorialPages:, homeBuilder:)` |
+| A home screen | `GameHomeScreen(...)`, with `showDifficultySheet` and `confirmReplaceUnfinishedGame` for "New game" |
+| Settings | `GameSettingsScreen(...)`; the game's own switches go in `gameplay:` as `SettingsToggle`s |
+| Statistics | `GameStatsScreen(modes: [StatsMode(key:, label:), ...])` |
+| A win screen | `WinCelebrationScreen(title:, subtitle:, stats:, ...)`. It also shows the full-screen ad when the player leaves |
+| Pause and game over | `BoardCover(visible:, child: PausedOverlay(...))` and `GameOverPanel(texts: GameOverTexts(...), ...)` laid over the board |
+| A row of round buttons | `RoundActionButton(icon:, label:, ...)` with an `ActionBadge` |
+| The gentle page change | `calmPageRoute(builder: ...)` |
 | Ads | `GameServices.create(gameId: ..., adConfig: ...)`, `AdBannerSlot(placement: ...)` in a `Column` beside the game, `services.earnReward(context, placement: ...)` for a rewarded video |
-| Vibration and sounds | `GameServices.of(context).feedback.play(FeedbackEvent.place)` (also `error`, `complete`, `select`) |
-| A win screen | `CalmConfetti()` on top, `ResultsCard(stats: [...])` for the numbers |
+| Vibration and sounds | `GameServices.of(context).feedback.play(FeedbackEvent.place)` (also `error`, `complete`, `select`, `explode`). A game can swap a sound with `GameServices.create(feedbackSounds: ...)` |
+| Reduce motion | `GameSettingsScreen(reduceMotionToggle: true)` adds the switch; widgets ask `MediaQuery.disableAnimationsOf(context)`, which `CalmGameApp` turns on for the setting or the phone's own |
+| Your own results layout | `CalmConfetti()` on top, `ResultsCard(stats: [...])` for the numbers |
 | A streak calendar | `DailyStreakScreen(today: DateTime.now())` |
 | Streak rewards | Call `services.completeDaily(date)` when the daily puzzle is solved; it returns the new streak and any rewards |
 | The streak on the home screen | `StreakCounter(today: ..., onTap: ...)`, opening `StreakRewardsScreen(today: ...)` |
 | A "Reward unlocked!" moment | `ResultsCard(footer: RewardUnlockedBanner(rewards: ...))` |
 | Free hints before ads | `services.earnHint(context)` instead of `earnReward` |
 | Color themes | `CalmTheme.build(services.theme.colors)` and `ThemePicker()` in settings |
-| A first-run tutorial | `HowToPlayScreen(pages: [...], onDone: ...)` with `settings.tutorialSeen` |
-| Larger text | `CalmTextScale` in `MaterialApp.builder` (see `apps/sudoku/lib/app.dart`) |
+| A first-run tutorial | Give `CalmGameApp` the `TutorialPage`s; `openHowToPlay(context, pages)` shows them again from Settings |
+| Larger text | Built into `CalmGameApp`. A board that draws its own text can ask `CalmTextScale.isLarger(context)` |
 | A mistake limit setting | `settings.mistakeLimit` (3 unless the player changes it; 0 means off) |
 
 ---
@@ -458,4 +686,7 @@ These ready-made pieces can be dropped into the new game too:
   "November 24" gets the same puzzle, whatever their time zone.
 - Changing the generator changes every future puzzle, including the daily
   one. A test in `apps/sudoku/test/engine_test.dart` pins one daily puzzle,
-  so this can't happen by accident.
+  so this can't happen by accident. `apps/minesweeper/test/engine_test.dart`
+  does the same for the daily minefield.
+- The two games are separate apps with separate saved data. On the web they
+  share one site, so each keeps its data under its own name there too.
