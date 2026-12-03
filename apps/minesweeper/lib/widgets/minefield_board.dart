@@ -398,9 +398,15 @@ class _MinefieldBoardState extends State<MinefieldBoard>
           fontWeight: FontWeight.w700,
           color: color,
           height: 1,
-          // A soft glow, like a reading on a sonar screen.
+          // A dark edge so the digit stands clear of bright water, and
+          // over it a soft glow, like a reading on a sonar screen.
           shadows: [
-            Shadow(color: color.withValues(alpha: 0.55), blurRadius: 6),
+            Shadow(
+              color: const Color(0xFF04101E).withValues(alpha: 0.6),
+              blurRadius: 2.5,
+              offset: const Offset(0, 0.8),
+            ),
+            Shadow(color: color.withValues(alpha: 0.4), blurRadius: 6),
           ],
         ),
       ),
@@ -666,9 +672,9 @@ class _SeaPainter extends CustomPainter with _BoardGeometry {
           shipCenter,
           reach,
           [
-            p.shallowLight.withValues(alpha: 0.16),
+            p.shallowLight.withValues(alpha: NavalPalette.seaLight),
             Colors.transparent,
-            Colors.black.withValues(alpha: 0.26),
+            Colors.black.withValues(alpha: NavalPalette.seaShade),
           ],
           const [0, 0.45, 1],
         ),

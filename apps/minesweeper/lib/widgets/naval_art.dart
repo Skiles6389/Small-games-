@@ -98,24 +98,33 @@ class SeaClock {
   }
 }
 
-/// The colors of the sea and everything on it. The water is worked out
-/// from the player's color theme so the board matches the rest of the
-/// game; steel, fire and foam are the same in every theme.
+/// The colors of the sea and everything on it. The water is sea blue with
+/// a tint of the player's color theme, so the board still matches the rest
+/// of the game; steel, fire and foam are the same in every theme.
 class NavalPalette {
   NavalPalette.of(CalmColors c)
-    : abyss = Color.lerp(c.background, Colors.black, 0.32)!,
-      deepWater = Color.lerp(c.surface, c.surfaceHigh, 0.8)!,
-      deepWaterLow = Color.lerp(c.surface, c.background, 0.25)!,
-      deepMark = Color.lerp(c.surfaceHigh, c.boxLine, 0.55)!,
-      shallowWater = Color.alphaBlend(
-        c.accent.withValues(alpha: 0.22),
-        Color.lerp(c.surfaceHigh, c.boxLine, 0.35)!,
+    : abyss = _sea(c.background, _oceanAbyss),
+      deepWater = _sea(Color.lerp(c.surface, c.surfaceHigh, 0.8)!, _oceanDeep),
+      deepWaterLow = _sea(
+        Color.lerp(c.surface, c.surfaceHigh, 0.3)!,
+        _oceanDeepLow,
       ),
-      shallowLight = Color.alphaBlend(
-        c.accent.withValues(alpha: 0.34),
-        Color.lerp(c.surfaceHigh, c.boxLine, 0.6)!,
+      deepMark = _sea(Color.lerp(c.surfaceHigh, c.boxLine, 0.6)!, _oceanMark),
+      shallowWater = _sea(
+        Color.alphaBlend(
+          c.accent.withValues(alpha: 0.22),
+          Color.lerp(c.surfaceHigh, c.boxLine, 0.35)!,
+        ),
+        _oceanShallow,
       ),
-      line = c.gridLine,
+      shallowLight = _sea(
+        Color.alphaBlend(
+          c.accent.withValues(alpha: 0.34),
+          Color.lerp(c.surfaceHigh, c.boxLine, 0.6)!,
+        ),
+        _oceanShallowLight,
+      ),
+      line = _sea(c.gridLine, _oceanDeep),
       frame = c.boxLine,
       plate = Color.lerp(c.surface, c.surfaceHigh, 0.55)!,
       plateLight = Color.lerp(c.surfaceHigh, c.boxLine, 0.35)!,
@@ -128,6 +137,33 @@ class NavalPalette {
       danger = c.error;
 
   // ---- Water ---------------------------------------------------------------
+
+  // Open-sea blues and teals. The theme's own colors are close to black,
+  // and a sea that dark reads as a night sky; these lift it.
+  static const _oceanAbyss = Color(0xFF0E2A47);
+  static const _oceanDeep = Color(0xFF1B4A7A);
+  static const _oceanDeepLow = Color(0xFF173F6A);
+  static const _oceanMark = Color(0xFF5A90BE);
+  static const _oceanShallow = Color(0xFF2A7896);
+  static const _oceanShallowLight = Color(0xFF5DB4C4);
+
+  /// How much of the sea's color is sea blue rather than the theme's.
+  static const _oceanShare = 0.62;
+
+  static Color _sea(Color fromTheme, Color ocean) =>
+      Color.lerp(fromTheme, ocean, _oceanShare)!;
+
+  /// The brightest that cleared water gets (next to the ship, where the
+  /// sea is lit). Numbers have to be readable on this.
+  late final Color litWater = Color.alphaBlend(
+    shallowLight.withValues(alpha: seaLight),
+    shallowWater,
+  );
+
+  /// How strongly the water is lit around the ship, and how much it
+  /// darkens towards the edges of the board.
+  static const seaLight = 0.18;
+  static const seaShade = 0.14;
 
   /// The gaps between tiles of deep water.
   final Color abyss;
@@ -165,17 +201,31 @@ class NavalPalette {
 
   // ---- Steel, paint, fire: the same in every theme --------------------------
 
-  final Color hullLight = const Color(0xFFCBD3DF);
-  final Color hullDark = const Color(0xFF6C7890);
-  final Color hullEdge = const Color(0xFF3D4759);
-  final Color deck = const Color(0xFF8E9AAE);
-  final Color deckLine = const Color(0xFF6B778C);
-  final Color house = const Color(0xFFB7C0CF);
-  final Color houseTop = const Color(0xFFE1E6EE);
-  final Color glass = const Color(0xFF17243A);
-  final Color gun = const Color(0xFF465166);
-  final Color funnel = const Color(0xFF232B3B);
+  // Naval grey: a light hull, a darker deck, lighter upperworks.
+  final Color hullLight = const Color(0xFFCAD1D9);
+  final Color hullMid = const Color(0xFFA0A9B3);
+  final Color hullDark = const Color(0xFF6F7985);
+  final Color hullEdge = const Color(0xFF2C343F);
+  final Color deck = const Color(0xFF7D8792);
+  final Color deckLine = const Color(0xFF58626E);
+  final Color flightDeck = const Color(0xFF68727E);
+  final Color house = const Color(0xFFADB6C0);
+  final Color houseTop = const Color(0xFFD0D6DC);
+  final Color glass = const Color(0xFF14202F);
+  final Color gun = const Color(0xFF434D5A);
+  final Color funnel = const Color(0xFF1C232C);
   final Color primer = const Color(0xFFC6A65E);
+
+  /// White paint: deck markings and the ship's number.
+  final Color marking = const Color(0xFFF1F3F5);
+  final Color radome = const Color(0xFFEEF1F4);
+
+  /// The ship's boats.
+  final Color boat = const Color(0xFFE58A3C);
+
+  /// The black band at the waterline and the red paint below it.
+  final Color bootTop = const Color(0xFF12171E);
+  final Color antifoul = const Color(0xFF7A3230);
 
   final Color mineLight = const Color(0xFF9AA5B8);
   final Color mineDark = const Color(0xFF0E1420);
@@ -218,35 +268,58 @@ class NavalPalette {
   Rect? _hullRect;
   Paint? _hullPaint;
 
-  /// Steel that is lighter along the middle of the hull and darker at the
-  /// sides, so the hull looks rounded.
+  /// Grey paint for the hull's sides in the cell [rect]: lit on the port
+  /// side and in shade to starboard.
   Paint hullPaint(Rect rect) {
     if (_hullRect != rect) {
       _hullRect = rect;
       _hullPaint = Paint()
         ..shader = ui.Gradient.linear(
-          rect.centerLeft,
-          rect.centerRight,
-          [hullDark, hullDark, hullLight, hullLight, hullDark, hullDark],
-          const [0, 0.16, 0.42, 0.58, 0.84, 1],
+          Offset(rect.center.dx - rect.width * 0.27, rect.center.dy),
+          Offset(rect.center.dx + rect.width * 0.27, rect.center.dy),
+          [hullLight, hullMid, hullDark],
+          const [0, 0.5, 1],
         );
     }
     return _hullPaint!;
   }
 
-  /// The color of a sonar number. Each number has its own, and they stay
-  /// readable on cleared water; the digit itself carries the meaning, so
-  /// nothing depends on telling the colors apart.
-  Color number(int n) => switch (n) {
-    1 => sonar,
-    2 => const Color(0xFFA8DC8F),
-    3 => pennant,
-    4 => const Color(0xFFF0A07A),
-    5 => const Color(0xFFE59AD8),
-    6 => const Color(0xFF8CC4F2),
-    7 => text,
-    _ => const Color(0xFFC3CAD8),
-  };
+  /// The least contrast a sonar number has against the brightest cleared
+  /// water ([litWater]), as a WCAG contrast ratio.
+  static const numberContrast = 3.6;
+
+  final Map<int, Color> _numbers = {};
+
+  /// The color of a sonar number. Each number has its own; the digit
+  /// itself carries the meaning, so nothing depends on telling the colors
+  /// apart. Each is lightened as far as it takes to stand out from the
+  /// water by [numberContrast].
+  Color number(int n) => _numbers[n] ??= () {
+    final base = switch (n) {
+      1 => sonar,
+      2 => const Color(0xFFA8DC8F),
+      3 => pennant,
+      4 => const Color(0xFFF0A07A),
+      5 => const Color(0xFFE59AD8),
+      6 => const Color(0xFF8CC4F2),
+      7 => text,
+      _ => const Color(0xFFC3CAD8),
+    };
+    var color = base;
+    for (var k = 1; k <= 20; k++) {
+      if (contrast(color, litWater) >= numberContrast) break;
+      color = Color.lerp(base, Colors.white, k / 20)!;
+    }
+    return color;
+  }();
+
+  /// The WCAG contrast ratio between two colors (1 = none, 21 = black on
+  /// white).
+  static double contrast(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
 }
 
 /// A cheap, repeatable "random" number between 0 and 1 for [seed] and
