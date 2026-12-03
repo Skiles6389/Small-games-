@@ -157,7 +157,7 @@ void main() {
       Tone(1046.5, start: 0.39, length: 1.1, gain: 0.9),
     ], peak: 0.5),
     // A far-off explosion.
-    'boom.wav': render(const [], peak: 0.55, rumble: const Rumble(length: 1.4)),
+    'boom.wav': render(const [], peak: 0.5, rumble: const Rumble(length: 1.4)),
   };
 
   final folder = Directory('assets/sounds')..createSync(recursive: true);
