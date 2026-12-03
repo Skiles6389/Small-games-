@@ -67,7 +67,7 @@ Small-games-/
 │       ├── lib/src/monetization/   ads (AdMob on phones, placeholders on web) + purchases
 │       ├── lib/src/random/         random numbers that match on every device
 │       ├── lib/src/services/       bundles all of the above for an app
-│       ├── assets/sounds/          the four sound effects (tiny WAV files)
+│       ├── assets/sounds/          the five sound effects (tiny WAV files)
 │       ├── tool/                   script that generates the sounds
 │       └── test/
 └── apps/
@@ -90,7 +90,8 @@ Small-games-/
         │   ├── game/               game rules, buoys, extra life, timer, saving
         │   ├── screens/            game screen, tutorial cards, and thin wrappers
         │   │                       around the shared home/settings/stats/win screens
-        │   └── widgets/            the sea, the ship, mines, buoys, explosions
+        │   └── widgets/            the sea, the ship, mines, buoys, explosions,
+        │                           the home picture, hull-plate panels and buttons
         ├── test/                   unit + widget tests
         ├── tool/                   copies the game's name into the platform files
         └── web/  android/  ios/    platform folders made by Flutter
@@ -347,7 +348,8 @@ recolor a theme, edit `CalmColors` and `CalmThemes` in
 
 ### Changing the sounds
 
-The four sounds are made by a small script from plain tones and filtered
+The five sounds (a tick, a mistake, a win chime, a far-off boom and a
+ship's horn) are made by a small script from plain tones and filtered
 noise (no recordings, so nothing to license). To retune them, edit the numbers in
 `packages/game_core/tool/generate_sounds.dart` and run:
 
@@ -361,6 +363,7 @@ dart run tool/generate_sounds.dart
 Minesweeper, at sea. "Minefield: Naval Sweep" is a working title (see
 "Renaming the game" below). All the art is drawn by the game itself from
 simple shapes, and the sounds are generated, so there is nothing to license.
+The look is described under "How Minefield looks and moves" below.
 
 **The aim:** your ship sits in the middle of a minefield. Find every mine
 and mark it with a buoy, so the ship is safe from the blast.
@@ -409,6 +412,54 @@ The sides are odd numbers so the ship can sit exactly in the middle. On a
 normal phone every size is shown whole. Only if that would make the tiles
 too small to tap (a big sea on a small phone) does the sea become one you
 drag around and pinch to zoom.
+
+### How Minefield looks and moves
+
+- **The ship** is a warship seen from above: a shaded hull, deck, gun
+  turrets, a bridge with windows, funnel, mast and a radar that turns. She
+  bobs gently in a ring of foam. Lost, she is broken in two, burning and
+  smoking; after the extra life she carries a primer-colored repair plate.
+  The "ship is lost" panel shows the wreck too, wherever it has room for
+  the picture without crowding its buttons (on the smallest phones it is
+  left out).
+- **The sea** moves: slow wave crests, a band of light drifting across and
+  the odd glint on clear water. Unswept tiles are deep water with small
+  wave marks; swept water is lighter, with a pale edge of foam where it
+  meets the deep. A sonar pulse spreads from the ship every few seconds
+  and on every sweep.
+- **Mines** are steel balls with horns and a mooring chain; **buoys** are
+  red and white with a lamp and a small flag, and bob.
+- **The explosion** takes just under two seconds: a flash, then each mine
+  goes up in turn (fireball, shock ring, spray, debris, smoke) and last of
+  all the ship.
+- **Waters cleared:** a wide sonar sweep, signal flares from the ship as
+  she gets under way, and (with sound on) her horn. The results screen
+  shows her firing flares with a buoy floating over every mine.
+- **Navy styling:** stencilled headings, a top bar, counter and buttons
+  that look like riveted hull plate, and a home-screen picture of the ship
+  at night with moored mines below her.
+
+**Reduce motion.** Settings → Accessibility → *Reduce motion* gives a still
+sea with no shaking, flashing or flares; a mine then simply ends the game.
+The phone's own "reduce motion" setting does the same without being asked.
+
+**Keeping it quick.** A moving sea must not make the game sluggish:
+
+- The sea itself (hundreds of tiles and numbers) is drawn into one picture
+  and only redrawn when the game changes. Each frame is that picture plus
+  the few things that move.
+- Waves are drawn about thirty times a second, not sixty. Explosions and
+  other short animations run at full speed.
+- Nothing moves that can not be seen: the sea rests while the game is
+  paused or over, and the home picture rests under another screen.
+- If a phone still can not keep up (fewer than about twenty pictures a
+  second for a few seconds), the sea stops moving for that game, so taps
+  stay quick.
+
+The automated tests switch the endless motion off
+(`apps/minesweeper/test/flutter_test_config.dart`), because tests wait for
+everything to come to rest. `test/sea_motion_test.dart` switches it back on
+and checks when it runs and when it stops.
 
 ### Renaming the game
 
@@ -595,7 +646,8 @@ These ready-made pieces can be dropped into the new game too:
 | A row of round buttons | `RoundActionButton(icon:, label:, ...)` with an `ActionBadge` |
 | The gentle page change | `calmPageRoute(builder: ...)` |
 | Ads | `GameServices.create(gameId: ..., adConfig: ...)`, `AdBannerSlot(placement: ...)` in a `Column` beside the game, `services.earnReward(context, placement: ...)` for a rewarded video |
-| Vibration and sounds | `GameServices.of(context).feedback.play(FeedbackEvent.place)` (also `error`, `complete`, `select`, `explode`) |
+| Vibration and sounds | `GameServices.of(context).feedback.play(FeedbackEvent.place)` (also `error`, `complete`, `select`, `explode`). A game can swap a sound with `GameServices.create(feedbackSounds: ...)` |
+| Reduce motion | `GameSettingsScreen(reduceMotionToggle: true)` adds the switch; widgets ask `MediaQuery.disableAnimationsOf(context)`, which `CalmGameApp` turns on for the setting or the phone's own |
 | Your own results layout | `CalmConfetti()` on top, `ResultsCard(stats: [...])` for the numbers |
 | A streak calendar | `DailyStreakScreen(today: DateTime.now())` |
 | Streak rewards | Call `services.completeDaily(date)` when the daily puzzle is solved; it returns the new streak and any rewards |
