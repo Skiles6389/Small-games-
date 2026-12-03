@@ -14,6 +14,7 @@ class RoundActionButton extends StatelessWidget {
     this.active = false,
     this.badge,
     this.tooltip,
+    this.semanticLabel,
   });
 
   final IconData icon;
@@ -29,6 +30,10 @@ class RoundActionButton extends StatelessWidget {
   /// A small tag on the corner (see [ActionBadge]).
   final Widget? badge;
   final String? tooltip;
+
+  /// What a screen reader says instead of the tooltip, badge and label
+  /// read one after another (e.g. "Buoy mode, on").
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -77,10 +82,20 @@ class RoundActionButton extends StatelessWidget {
         ),
       ),
     );
+    final withTooltip = tooltip == null
+        ? button
+        : Tooltip(message: tooltip!, child: button);
     return Expanded(
-      child: tooltip == null
-          ? button
-          : Tooltip(message: tooltip!, child: button),
+      child: semanticLabel == null
+          ? withTooltip
+          : Semantics(
+              label: semanticLabel,
+              button: true,
+              enabled: enabled,
+              onTap: enabled ? onTap : null,
+              excludeSemantics: true,
+              child: withTooltip,
+            ),
     );
   }
 }
