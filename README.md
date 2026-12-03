@@ -88,6 +88,7 @@ Small-games-/
         │   ├── ad_config.dart      its ad ids (test ids for now)
         │   ├── engine/             board sizes, mine laying, the no-guess solver
         │   ├── game/               game rules, buoys, extra life, timer, saving
+        │   ├── scenery/            the islands round the minefield
         │   ├── screens/            game screen, tutorial cards, and thin wrappers
         │   │                       around the shared home/settings/stats/win screens
         │   └── widgets/            the sea, the ship, mines, buoys, explosions,
@@ -227,7 +228,13 @@ sweeping around a number, both ways to win, hitting a mine, the one extra
 life), saving and resuming, stats and the daily streak, and the screens: a
 brand-new player who has touched no setting, the banner never overlapping
 the sea or the buttons, the full-screen ad after every third finished game,
-and small phones.
+and small phones. For the islands they check, on nine sizes of screen from
+a small phone to a desktop window and on every size of board, that no
+island touches the banner, the counter, the sea, the text or the buttons
+(also with a notch, with larger text, with the banner gone, during an
+explosion and under the game-over panel), that a board always gets the
+same islands, and that the picture of them is drawn once and not every
+frame.
 
 To check that the phone builds still compile (CI does this too), in either
 game's folder:
@@ -238,7 +245,8 @@ flutter build ios --debug --no-codesign   # iPhone, on a Mac
 ```
 
 To confirm the web version generates the same daily puzzle as phones, run the
-engine tests inside Chrome (CI does this for Minefield):
+engine tests inside Chrome (CI does this for Minefield, together with the
+test that the islands come out the same):
 `flutter test --platform chrome test/engine_test.dart`.
 
 ---
@@ -413,6 +421,10 @@ normal phone every size is shown whole. Only if that would make the tiles
 too small to tap (a big sea on a small phone) does the sea become one you
 drag around and pinch to zoom.
 
+Round the minefield lies a chain of tropical islands (see "The islands"
+below). They are scenery only: they never cover a tile or a button, and
+nothing about them can be tapped.
+
 ### How Minefield looks and moves
 
 - **The ship** is a modern destroyer seen from above, in naval grey: a
@@ -453,8 +465,47 @@ drag around and pinch to zoom.
   at the waterline, rails, boats, bow wave and wake) with moored mines
   below her.
 
+### The islands
+
+The minefield is open sea in the middle of an archipelago, seen from above:
+small islands with pale sand beaches, palms and jungle, each in its own
+turquoise lagoon that deepens in steps to the blue of the open sea, with
+reef specks, a line of surf, and here and there a lighthouse or a hut with
+a jetty and a boat. Gulls circle the bigger islands and foam laps the
+beaches. Like everything else, it is drawn by the game from simple shapes
+(`apps/minesweeper/lib/scenery/`).
+
+- **Where they go.** The islands fill whatever room the screen has left
+  over: above and below the sea, at its sides, and beside the line of text
+  under it. The game marks the things that must stay clear (the banner,
+  the counter, the sea, the line of text, the buttons) and the islands are
+  planned in the gaps between them, at least 3 points away, whatever the
+  screen. So folding the banner away, switching on larger text, a notch or
+  a browser window of any shape all just move the islands. Islands at the
+  screen's edge may run off it.
+- **Easy stands back.** Where the tiles would be bigger than they need to
+  be, the sea gives up to 28 points on each side to the islands, as long
+  as its tiles stay at least 34 points across. On an ordinary phone that is
+  Easy (tiles of about 34 instead of 41); Medium and Hard are exactly as
+  big as before, with a row of small cays above and below.
+- **Small phones.** Where there is no room, there are no islands, and no
+  tile gets smaller for them: Easy on the very smallest phones fills its
+  space as before. A sea that is dragged around (see above) has its
+  islands round its own edge instead, so they come into view at the ends
+  of a drag.
+- **Tablets and computers.** The game keeps its phone-shaped column, and
+  bigger islands fill the window either side of it, on every screen.
+- **The same for everyone.** The islands are worked out from the board
+  (and the screen's size), with the same web-safe random numbers as the
+  mines. So every board has its own islands, they stay put when the game
+  is saved and continued, and the daily minefield has the same ones for
+  everybody with the same size of screen.
+- **Home and results pictures** keep their night view from the side, now
+  with palm islands and a lighthouse (its lamp flashing) on the horizon.
+
 **Reduce motion.** Settings → Accessibility → *Reduce motion* gives a still
 sea with no shaking, flashing or flares; a mine then simply ends the game.
+The surf and the gulls hold still too.
 The phone's own "reduce motion" setting does the same without being asked.
 
 **Keeping it quick.** A moving sea must not make the game sluggish:
@@ -467,8 +518,14 @@ The phone's own "reduce motion" setting does the same without being asked.
   her radar, her lights and the foam round her are drawn live.
 - Waves are drawn about thirty times a second, not sixty. Explosions and
   other short animations run at full speed.
-- Nothing moves that can not be seen: the sea rests while the game is
-  paused or over, and the home picture rests under another screen.
+- The islands are planned and drawn once into a picture, which is kept
+  until the screen, the board or the color theme changes
+  (`test/scenery_test.dart` counts the drawings). The part of it hidden
+  behind the sea is not shown at all. Each frame adds only the surf flecks
+  and the gulls, all of them in a single drawing call, on the same frames
+  as the waves. The still part of the home picture is kept the same way.
+- Nothing moves that can not be seen: the sea and the surf rest while the
+  game is paused or over, and the home picture rests under another screen.
 - If a phone still can not keep up (fewer than about twenty pictures a
   second for a few seconds), the sea stops moving for that game, so taps
   stay quick.
