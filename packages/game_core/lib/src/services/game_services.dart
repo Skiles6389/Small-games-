@@ -39,7 +39,11 @@ class GameServices {
     SoundPlayer sounds = const SilentSoundPlayer(),
     StreakRewardPlan rewardPlan = StreakRewardPlan.standard,
     this.interstitialEvery = 3,
-  }) : settings = SettingsController(store),
+    bool ownSettings = false,
+  }) : settings = SettingsController(
+         store,
+         storageKey: settingsKeyFor(gameId, ownSettings: ownSettings),
+       ),
        stats = StatsRepository(store, gameId: gameId),
        streak = StreakTracker(store, gameId: gameId) {
     rewards = StreakRewards(
@@ -55,12 +59,40 @@ class GameServices {
     );
   }
 
+  /// Where a game's settings are saved.
+  ///
+  /// Saves, stats, streaks and rewards have always been kept apart by game
+  /// id. Settings (and the "Remove Ads" purchase) were not: the first game
+  /// saved them under one plain name. On a phone that is harmless, because
+  /// every app has its own storage. In a browser, games served from the
+  /// same site share storage, so a second game would pick up the first
+  /// one's settings (and skip its own tutorial because the other game's
+  /// was seen).
+  ///
+  /// So: every game after the first passes `ownSettings: true`. The first
+  /// game keeps the old name, so its players keep their settings.
+  static String settingsKeyFor(String gameId, {required bool ownSettings}) =>
+      ownSettings
+      ? '$gameId.${SettingsController.sharedStorageKey}'
+      : SettingsController.sharedStorageKey;
+
+  /// Where a game's "Remove Ads" purchase is remembered (see
+  /// [settingsKeyFor]).
+  static String purchasesKeyFor(String gameId, {required bool ownSettings}) =>
+      ownSettings
+      ? '$gameId.${FakePurchaseService.sharedStorageKey}'
+      : FakePurchaseService.sharedStorageKey;
+
   /// Real storage, vibration and sound on the device, and fake purchases.
   ///
   /// With an [adConfig], Android and iOS get real AdMob ads. The web (and
   /// a game without a config) gets labeled placeholder ads instead.
+  ///
+  /// [ownSettings] has no default on purpose: see [settingsKeyFor]. New
+  /// games pass true.
   static Future<GameServices> create({
     required String gameId,
+    required bool ownSettings,
     AdConfig? adConfig,
   }) async {
     final store = await SharedPreferencesStore.create();
@@ -68,8 +100,12 @@ class GameServices {
       gameId: gameId,
       store: store,
       ads: createAdService(adConfig),
-      purchases: FakePurchaseService(store),
+      purchases: FakePurchaseService(
+        store,
+        storageKey: purchasesKeyFor(gameId, ownSettings: ownSettings),
+      ),
       sounds: AudioplayersSoundPlayer(),
+      ownSettings: ownSettings,
     );
     await services.initialize();
     return services;
@@ -81,15 +117,20 @@ class GameServices {
   factory GameServices.inMemory({
     String gameId = 'test',
     KeyValueStore? store,
+    bool ownSettings = false,
   }) {
     final s = store ?? MemoryStore();
     return GameServices(
       gameId: gameId,
       store: s,
       ads: FakeAdService(rewardedDuration: Duration.zero),
-      purchases: FakePurchaseService(s),
+      purchases: FakePurchaseService(
+        s,
+        storageKey: purchasesKeyFor(gameId, ownSettings: ownSettings),
+      ),
       haptics: RecordingHaptics(),
       sounds: RecordingSoundPlayer(),
+      ownSettings: ownSettings,
     );
   }
 

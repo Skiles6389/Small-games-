@@ -9,7 +9,10 @@ import '../storage/key_value_store.dart';
 /// [getString]/[setString] for "pick one of a few" choices) and its own key
 /// names.
 class SettingsController extends ChangeNotifier {
-  SettingsController(this._store) {
+  /// [storageKey] is where the settings are saved. The default is the one
+  /// name the first game used; see `GameServices.ownSettings`.
+  SettingsController(this._store, {String storageKey = sharedStorageKey})
+    : _key = storageKey {
     final data = _store.getJson(_key) ?? const {};
     for (final entry in data.entries) {
       final value = entry.value;
@@ -19,7 +22,9 @@ class SettingsController extends ChangeNotifier {
     }
   }
 
-  static const _key = 'settings';
+  static const sharedStorageKey = 'settings';
+
+  final String _key;
 
   static const hapticsKey = 'haptics';
   static const soundKey = 'sound';
