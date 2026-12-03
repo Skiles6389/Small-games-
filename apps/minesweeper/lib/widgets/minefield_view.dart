@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/mine_board.dart';
 import '../game/game_controller.dart';
+import '../scenery/scenery_backdrop.dart';
 import 'minefield_board.dart';
 
 /// Fits the board into the space it is given.
@@ -35,24 +36,39 @@ class MinefieldView extends StatefulWidget {
   /// The cell size of a draggable board.
   static const panCell = 34.0;
 
+  /// The width of the strip of sea and islands round a draggable board.
+  static const panShore = 84.0;
+
   /// Cells never grow beyond this, even on a tablet.
   static const maxCell = 52.0;
 
+  /// A cell this big is big enough (the Medium sea's are a little
+  /// smaller on an ordinary phone). A sea whose cells would be bigger
+  /// gives up to [islandRoom] on every side to the islands around it, but
+  /// never so much that its cells get smaller than this.
+  static const comfortableCell = 34.0;
+  static const islandRoom = 28.0;
+
   /// The smallest sea is lower than the game-over panel's text and
   /// buttons need on a narrow phone. So the [overlays] may reach past the
-  /// top and bottom of a small sea, up to this height, where the screen
-  /// has the room.
+  /// edges of a small sea, up to this size, where the screen has the
+  /// room.
   static const minCoverHeight = 430.0;
+  static const minCoverWidth = 366.0;
 
   /// The cell size at which the whole of [board] fits in [space], or null
   /// if that would be too small to tap (see [minFitCell]).
   static double? fitCell(MineBoard board, Size space) {
-    final fit = math.min(
-      space.width / board.columns,
-      space.height / board.rows,
-    );
+    double fill(Size room) =>
+        math.min(room.width / board.columns, room.height / board.rows);
+    final fit = fill(space);
     if (fit < minFitCell) return null;
-    return math.min(fit, maxCell);
+    // Where the cells would be bigger than they need to be, the sea
+    // stands back from the edges instead, and leaves room for islands.
+    final roomy = fill(
+      Size(space.width - 2 * islandRoom, space.height - 2 * islandRoom),
+    );
+    return math.min(math.min(fit, math.max(roomy, comfortableCell)), maxCell);
   }
 
   @override
@@ -71,16 +87,20 @@ class _MinefieldViewState extends State<MinefieldView> {
   }
 
   /// Starts a draggable board with the ship in the middle of the view.
+  /// [boardSize] is the whole of what can be dragged: the sea and the
+  /// strip of islands round it.
   TransformationController _panFor(Size space, Size boardSize) {
     if (_pan != null && _panSpace == space) return _pan!;
     _pan?.dispose();
     _panSpace = space;
     final board = widget.controller.game.board;
-    final ship = MinefieldBoard.cellCenter(
-      board,
-      MinefieldView.panCell,
-      board.ship[board.ship.length ~/ 2],
-    );
+    final ship =
+        MinefieldBoard.cellCenter(
+          board,
+          MinefieldView.panCell,
+          board.ship[board.ship.length ~/ 2],
+        ) +
+        const Offset(MinefieldView.panShore, MinefieldView.panShore);
     double start(double view, double content, double focus) => content <= view
         ? (view - content) / 2
         : (view / 2 - focus).clamp(view - content, 0.0);
@@ -103,7 +123,10 @@ class _MinefieldViewState extends State<MinefieldView> {
         if (fit != null) {
           final sea = MinefieldBoard.sizeFor(board, fit);
           final cover = Size(
-            sea.width,
+            math.min(
+              space.width,
+              math.max(sea.width, MinefieldView.minCoverWidth),
+            ),
             math.min(
               space.height,
               math.max(sea.height, MinefieldView.minCoverHeight),
@@ -112,13 +135,17 @@ class _MinefieldViewState extends State<MinefieldView> {
           return Stack(
             children: [
               Center(
-                child: SizedBox.fromSize(
-                  size: sea,
-                  child: MinefieldBoard(
-                    controller: widget.controller,
-                    cellSize: fit,
-                    onBlastDone: widget.onBlastDone,
-                    onAllClearDone: widget.onAllClearDone,
+                // The islands around the sea stay off the board.
+                child: SceneryKeepClear(
+                  covers: true,
+                  child: SizedBox.fromSize(
+                    size: sea,
+                    child: MinefieldBoard(
+                      controller: widget.controller,
+                      cellSize: fit,
+                      onBlastDone: widget.onBlastDone,
+                      onAllClearDone: widget.onAllClearDone,
+                    ),
                   ),
                 ),
               ),
@@ -130,9 +157,13 @@ class _MinefieldViewState extends State<MinefieldView> {
           );
         }
 
-        // Too big for this screen: a board to drag around.
+        // Too big for this screen: a board to drag around, with a strip of
+        // sea and islands round it to drag into view.
         const cell = MinefieldView.panCell;
-        final size = MinefieldBoard.sizeFor(board, cell);
+        const shore = MinefieldView.panShore;
+        final size =
+            MinefieldBoard.sizeFor(board, cell) +
+            const Offset(shore * 2, shore * 2);
         final whole = math.min(
           space.width / size.width,
           space.height / size.height,
@@ -140,28 +171,46 @@ class _MinefieldViewState extends State<MinefieldView> {
         return Stack(
           children: [
             Positioned.fill(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: InteractiveViewer(
-                  key: const ValueKey('minefield-pan'),
-                  constrained: false,
-                  transformationController: _panFor(space, size),
-                  minScale: whole.clamp(0.3, 1.0),
-                  maxScale: 1.6,
-                  boundaryMargin: EdgeInsets.symmetric(
-                    horizontal: math.max(0, space.width - size.width) / 2 + 6,
-                    vertical: math.max(0, space.height - size.height) / 2 + 6,
-                  ),
-                  onInteractionStart: (_) {
-                    if (!_panned) setState(() => _panned = true);
-                  },
-                  child: MinefieldBoard(
-                    controller: widget.controller,
-                    cellSize: cell,
-                    // It can be zoomed here: draw it fresh, so it is sharp.
-                    keepSeaAsPicture: false,
-                    onBlastDone: widget.onBlastDone,
-                    onAllClearDone: widget.onAllClearDone,
+              child: SceneryKeepClear(
+                covers: true,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: InteractiveViewer(
+                    key: const ValueKey('minefield-pan'),
+                    constrained: false,
+                    transformationController: _panFor(space, size),
+                    minScale: whole.clamp(0.3, 1.0),
+                    maxScale: 1.6,
+                    boundaryMargin: EdgeInsets.symmetric(
+                      horizontal: math.max(0, space.width - size.width) / 2 + 6,
+                      vertical: math.max(0, space.height - size.height) / 2 + 6,
+                    ),
+                    onInteractionStart: (_) {
+                      if (!_panned) setState(() => _panned = true);
+                    },
+                    child: SceneryBackdrop(
+                      seed: islandSeed(board),
+                      moving:
+                          !widget.controller.isPaused &&
+                          !widget.controller.game.isOver,
+                      // Its edges are not the edges of the screen.
+                      runsOffEdges: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(shore),
+                        child: SceneryKeepClear(
+                          covers: true,
+                          child: MinefieldBoard(
+                            controller: widget.controller,
+                            cellSize: cell,
+                            // It can be zoomed here: draw it fresh, so it
+                            // is sharp.
+                            keepSeaAsPicture: false,
+                            onBlastDone: widget.onBlastDone,
+                            onAllClearDone: widget.onAllClearDone,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

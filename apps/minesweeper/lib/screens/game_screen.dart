@@ -3,6 +3,8 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/game_controller.dart';
+import '../game/mine_game.dart';
+import '../scenery/scenery_backdrop.dart';
 import '../widgets/minefield_view.dart';
 import '../widgets/naval_art.dart';
 import '../widgets/naval_chrome.dart';
@@ -289,14 +291,13 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               ),
             ],
           ),
-          body: SafeArea(top: false, child: _buildBody(context)),
+          body: _buildBody(context),
         ),
       ),
     );
   }
 
   Widget _buildBody(BuildContext context) {
-    final colors = CalmColors.of(context);
     final services = GameServices.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([
@@ -307,219 +308,238 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ]),
       builder: (context, _) {
         final game = _c.game;
-        final lost = _c.isLost;
         // Nothing can be played while paused or once the game is over.
         final playable = !_userPaused && !game.isOver;
-        final flags = game.flagCount;
-        return Column(
-          children: [
-            // The ad has its own strip at the top, away from the controls,
-            // so it is never over the board and is hard to tap by accident.
-            const AdBannerSlot(placement: 'game_top'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              child: HullPlate(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 5,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      // Read out as one sentence.
-                      child: Semantics(
-                        container: true,
-                        label:
-                            'Mines marked: $flags of ${game.mineCount}'
-                            '${game.extraLivesUsed > 0 && !lost ? '. Ship repaired' : ''}',
-                        excludeSemantics: true,
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Row(
-                                  children: [
-                                    StencilText(
-                                      'Mines marked',
-                                      size: 11.5,
-                                      color: colors.textMuted,
-                                      letterSpacing: 1.6,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      '$flags / ${game.mineCount}',
-                                      key: const ValueKey('mines-marked'),
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      style: TextStyle(
-                                        fontSize: 19,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w700,
-                                        color: lost || flags > game.mineCount
-                                            ? colors.error
-                                            : game.isWon
-                                            ? colors.accent
-                                            : colors.text,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            // A spanner shows that the ship has been
-                            // repaired (the one extra life is used).
-                            if (game.extraLivesUsed > 0 && !lost) ...[
-                              const SizedBox(width: 10),
-                              Icon(
-                                Icons.build_rounded,
-                                key: const ValueKey('extra-life-badge'),
-                                size: 15,
-                                color: colors.accent,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    ElapsedTimeLabel(text: formatDuration(game.elapsedSeconds)),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: MinefieldView(
-                  controller: _c,
-                  onBlastDone: _onBlastDone,
-                  onAllClearDone: _onAllClearDone,
-                  overlays: [
-                    // Covers the whole board, so a paused game can't be
-                    // studied with the clock stopped.
-                    BoardCover(
-                      visible: _userPaused,
-                      child: PausedOverlay(onResume: _togglePause),
-                    ),
-                    BoardCover(
-                      visible: lost && _showGameOver,
-                      child: GameOverPanel(
-                        texts: _gameOverTexts,
-                        // The wreck, lying on her side of the panel.
-                        illustration: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: NavalPalette.of(colors).shallowWater,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 9,
-                            ),
-                            child: RotatedBox(
-                              quarterTurns: 1,
-                              child: ShipPicture(width: 30, damage: 1),
-                            ),
-                          ),
-                        ),
-                        canUseExtraLife: _c.canUseExtraLife,
-                        needsVideo: !services.purchases.adsRemoved,
-                        note: _extraLifeNote,
-                        onExtraLife: _extraLife,
-                        onRestart: _restart,
-                        // A daily board has no "new game": the next one
-                        // comes tomorrow.
-                        onNewGame: _c.isDaily ? null : _newGame,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(
-              height: 44,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Center(
-                  child: Text(
-                    _goalLine(),
-                    key: const ValueKey('goal-line'),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.25,
-                      color: _c.outOfBuoysNudge && playable
-                          ? colors.text
-                          : colors.textMuted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+        // Around the board lie the islands: a different group for every
+        // board, and the same for everyone who plays that board.
+        return SceneryBackdrop(
+          seed: islandSeed(game.board),
+          moving: !_c.isPaused && !game.isOver,
+          child: SafeArea(top: false, child: _layout(context, game, playable)),
+        );
+      },
+    );
+  }
+
+  /// The screen from top to bottom. Each part is marked for the islands
+  /// to keep clear of ([SceneryKeepClear]); they fill what is left over.
+  Widget _layout(BuildContext context, MineGame game, bool playable) {
+    final colors = CalmColors.of(context);
+    final services = GameServices.of(context);
+    final lost = _c.isLost;
+    final flags = game.flagCount;
+    return Column(
+      children: [
+        // The ad has its own strip at the top, away from the controls,
+        // so it is never over the board and is hard to tap by accident.
+        const SceneryKeepClear(child: AdBannerSlot(placement: 'game_top')),
+        SceneryKeepClear(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: HullPlate(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
               child: Row(
                 children: [
-                  NavalButton(
-                    key: const ValueKey('mode-sweep'),
-                    icon: Icons.waves_rounded,
-                    label: 'Sweep',
-                    tooltip: 'Taps sweep the water',
-                    semanticLabel: _c.flagMode
-                        ? 'Sweep mode, off'
-                        : 'Sweep mode, on',
-                    enabled: playable,
-                    active: !_c.flagMode,
-                    onTap: () => _c.setFlagMode(false),
+                  Expanded(
+                    // Read out as one sentence.
+                    child: Semantics(
+                      container: true,
+                      label:
+                          'Mines marked: $flags of ${game.mineCount}'
+                          '${game.extraLivesUsed > 0 && !lost ? '. Ship repaired' : ''}',
+                      excludeSemantics: true,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                children: [
+                                  StencilText(
+                                    'Mines marked',
+                                    size: 11.5,
+                                    color: colors.textMuted,
+                                    letterSpacing: 1.6,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    '$flags / ${game.mineCount}',
+                                    key: const ValueKey('mines-marked'),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 19,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.w700,
+                                      color: lost || flags > game.mineCount
+                                          ? colors.error
+                                          : game.isWon
+                                          ? colors.accent
+                                          : colors.text,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // A spanner shows that the ship has been
+                          // repaired (the one extra life is used).
+                          if (game.extraLivesUsed > 0 && !lost) ...[
+                            const SizedBox(width: 10),
+                            Icon(
+                              Icons.build_rounded,
+                              key: const ValueKey('extra-life-badge'),
+                              size: 15,
+                              color: colors.accent,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-                  NavalButton(
-                    key: const ValueKey('mode-buoy'),
-                    icon: Icons.flag_rounded,
-                    label: 'Buoy',
-                    tooltip: 'Taps drop or lift a buoy',
-                    semanticLabel: _c.flagMode
-                        ? 'Buoy mode, on'
-                        : 'Buoy mode, off',
-                    enabled: playable,
-                    active: _c.flagMode,
-                    lamp: _c.flagMode,
-                    onTap: () => _c.setFlagMode(!_c.flagMode),
-                  ),
-                  NavalButton(
-                    key: const ValueKey('action-hint'),
-                    icon: Icons.radar_rounded,
-                    label: 'Sonar',
-                    tooltip: 'Clears one safe tile',
-                    semanticLabel: services.purchases.adsRemoved
-                        ? 'Sonar scan: clears one safe tile'
-                        : services.rewards.hints > 0
-                        ? 'Sonar scan: clears one safe tile. '
-                              '${services.rewards.hints} free'
-                        : 'Sonar scan: clears one safe tile. Plays a video',
-                    enabled: playable,
-                    // Free for players who removed ads; otherwise a free
-                    // scan from the streak if there is one, or a video.
-                    tag: services.purchases.adsRemoved
-                        ? null
-                        : services.rewards.hints > 0
-                        ? '${services.rewards.hints} FREE'
-                        : 'AD',
-                    onTap: _hint,
-                  ),
+                  const SizedBox(width: 12),
+                  ElapsedTimeLabel(text: formatDuration(game.elapsedSeconds)),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-          ],
-        );
-      },
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: MinefieldView(
+              controller: _c,
+              onBlastDone: _onBlastDone,
+              onAllClearDone: _onAllClearDone,
+              overlays: [
+                // Covers the whole board, so a paused game can't be
+                // studied with the clock stopped.
+                BoardCover(
+                  visible: _userPaused,
+                  child: PausedOverlay(onResume: _togglePause),
+                ),
+                BoardCover(
+                  visible: lost && _showGameOver,
+                  child: GameOverPanel(
+                    texts: _gameOverTexts,
+                    // The wreck, lying on her side of the panel.
+                    illustration: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: NavalPalette.of(colors).shallowWater,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 9,
+                        ),
+                        child: RotatedBox(
+                          quarterTurns: 1,
+                          child: ShipPicture(width: 30, damage: 1),
+                        ),
+                      ),
+                    ),
+                    canUseExtraLife: _c.canUseExtraLife,
+                    needsVideo: !services.purchases.adsRemoved,
+                    note: _extraLifeNote,
+                    onExtraLife: _extraLife,
+                    onRestart: _restart,
+                    // A daily board has no "new game": the next one
+                    // comes tomorrow.
+                    onNewGame: _c.isDaily ? null : _newGame,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        SceneryKeepClear(
+          child: SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Center(
+                child: Text(
+                  _goalLine(),
+                  key: const ValueKey('goal-line'),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.25,
+                    // (A little lighter than muted text elsewhere: it is
+                    // read against the sea, not the page.)
+                    color: _c.outOfBuoysNudge && playable
+                        ? colors.text
+                        : Color.lerp(colors.textMuted, colors.text, 0.4),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        SceneryKeepClear(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                NavalButton(
+                  key: const ValueKey('mode-sweep'),
+                  icon: Icons.waves_rounded,
+                  label: 'Sweep',
+                  tooltip: 'Taps sweep the water',
+                  semanticLabel: _c.flagMode
+                      ? 'Sweep mode, off'
+                      : 'Sweep mode, on',
+                  enabled: playable,
+                  active: !_c.flagMode,
+                  onTap: () => _c.setFlagMode(false),
+                ),
+                NavalButton(
+                  key: const ValueKey('mode-buoy'),
+                  icon: Icons.flag_rounded,
+                  label: 'Buoy',
+                  tooltip: 'Taps drop or lift a buoy',
+                  semanticLabel: _c.flagMode
+                      ? 'Buoy mode, on'
+                      : 'Buoy mode, off',
+                  enabled: playable,
+                  active: _c.flagMode,
+                  lamp: _c.flagMode,
+                  onTap: () => _c.setFlagMode(!_c.flagMode),
+                ),
+                NavalButton(
+                  key: const ValueKey('action-hint'),
+                  icon: Icons.radar_rounded,
+                  label: 'Sonar',
+                  tooltip: 'Clears one safe tile',
+                  semanticLabel: services.purchases.adsRemoved
+                      ? 'Sonar scan: clears one safe tile'
+                      : services.rewards.hints > 0
+                      ? 'Sonar scan: clears one safe tile. '
+                            '${services.rewards.hints} free'
+                      : 'Sonar scan: clears one safe tile. Plays a video',
+                  enabled: playable,
+                  // Free for players who removed ads; otherwise a free
+                  // scan from the streak if there is one, or a video.
+                  tag: services.purchases.adsRemoved
+                      ? null
+                      : services.rewards.hints > 0
+                      ? '${services.rewards.hints} FREE'
+                      : 'AD',
+                  onTap: _hint,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 }
