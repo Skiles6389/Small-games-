@@ -38,7 +38,7 @@ class MinefieldBoard extends StatefulWidget {
 
   /// How long a finger must rest on a cell to drop a buoy. Shorter than
   /// the usual long press, so marking mines keeps pace with sweeping.
-  static const longPressDuration = Duration(milliseconds: 320);
+  static const longPressDuration = Duration(milliseconds: 250);
 
   /// The middle of cell [i], measured from the board's top left corner.
   static Offset cellCenter(MineBoard board, double cellSize, int i) => Offset(
@@ -321,10 +321,16 @@ class _MinefieldBoardState extends State<MinefieldBoard>
         TapGestureRecognizer:
             GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
               TapGestureRecognizer.new,
-              (recognizer) => recognizer.onTapUp = (details) {
-                final cell = _cellAt(details.localPosition);
-                if (cell != null) _c.tap(cell);
-              },
+              (recognizer) => recognizer
+                ..onTapUp = (details) {
+                  final cell = _cellAt(details.localPosition);
+                  if (cell != null) _c.tap(cell);
+                }
+                // With a mouse, the right button drops a buoy.
+                ..onSecondaryTapUp = (details) {
+                  final cell = _cellAt(details.localPosition);
+                  if (cell != null) _c.longPress(cell);
+                },
             ),
         LongPressGestureRecognizer:
             GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(

@@ -47,7 +47,7 @@ class HomeScreen extends StatelessWidget {
       statsBuilder: (_) => StatsScreen(clock: clock),
       settingsBuilder: (_) => const SettingsScreen(),
       dailyTitle: 'Daily minefield',
-      dailyDoneText: 'Cleared today · come back tomorrow',
+      dailyDoneText: 'Cleared · come back tomorrow',
       dailyInProgressSeconds: (context, today) => GameController.peekDailyGame(
         GameServices.of(context),
         today,

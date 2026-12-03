@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -310,6 +311,22 @@ void main() {
       await closeApp(tester);
     });
 
+    testWidgets('with a mouse, the right button drops a buoy', (tester) async {
+      usePhoneScreen(tester);
+      final services = await player();
+      final game = MineGame(ringBoard());
+      await openSaved(tester, services, game);
+      final mine = minesOf(game.board).first;
+      await tester.tapAt(cellOnScreen(tester, mine), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(savedGame(services).flagged[mine], isTrue);
+      expect(savedGame(services).isLost, isFalse);
+      await tester.tapAt(cellOnScreen(tester, mine), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(savedGame(services).flagged[mine], isFalse);
+      await closeApp(tester);
+    });
+
     testWidgets('there are as many buoys as mines, and the game says so', (
       tester,
     ) async {
@@ -498,6 +515,53 @@ void main() {
       await tester.pumpAndSettle();
       expect(savedGame(services).hintsUsed, 1);
       expect(find.textContaining('No sonar scan this time'), findsOneWidget);
+      await closeApp(tester);
+    });
+  });
+
+  group('for players who asked their phone for less motion', () {
+    void reduceMotion(WidgetTester tester) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+    }
+
+    testWidgets('a mine ends the game without the shaking and flashing', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      reduceMotion(tester);
+      final services = await player();
+      final game = MineGame(ringBoard());
+      await openSaved(tester, services, game);
+      final board = tester.getRect(find.byType(MinefieldBoard));
+
+      await tester.tapAt(cellOnScreen(tester, minesOf(game.board).first));
+      // No two-and-a-half seconds of explosions: the panel is there on the
+      // next frames, and the sea never moved.
+      await tester.pump();
+      expect(tester.getRect(find.byType(MinefieldBoard)), board);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('The ship is lost'), findsOneWidget);
+      expect(tester.getRect(find.byType(MinefieldBoard)), board);
+
+      await tester.tap(extraLifeButton);
+      await tester.pumpAndSettle();
+      expect(savedGame(services).isLost, isFalse);
+      await closeApp(tester);
+    });
+
+    testWidgets('a win goes straight to the results', (tester) async {
+      usePhoneScreen(tester);
+      reduceMotion(tester);
+      final services = await player();
+      final game = MineGame(ringBoard());
+      await openSaved(tester, services, game);
+      await markEveryMine(tester, game);
+      await tester.pumpAndSettle();
+      expect(find.text('Waters cleared'), findsOneWidget);
       await closeApp(tester);
     });
   });
@@ -902,7 +966,7 @@ void main() {
 
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
-      expect(find.text('Cleared today · come back tomorrow'), findsOneWidget);
+      expect(find.text('Cleared · come back tomorrow'), findsOneWidget);
       expect(find.byType(StreakCounter), findsOneWidget);
       expect(services.stats.statsFor('daily').won, 1);
       await closeApp(tester);

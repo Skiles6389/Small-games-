@@ -354,6 +354,25 @@ void main() {
       expect(game.isWon, isTrue);
     });
 
+    test('does not win while a buoy is still in the wrong place', () {
+      final game = MineGame(ringBoard());
+      final mines = minesOf(game.board);
+      for (final mine in mines.take(6)) {
+        game.toggleFlag(mine);
+      }
+      final wrong = hiddenSafeCells(game).first;
+      game.toggleFlag(wrong);
+      // The seventh mine goes off; the extra life gives it a buoy. Now
+      // every mine is marked, but there is an eighth, wrong buoy out.
+      game.reveal(mines.last);
+      expect(game.useExtraLife(), isTrue);
+      expect(unmarkedMines(game), isEmpty);
+      expect(game.flagCount, 8);
+      expect(game.isWon, isFalse, reason: 'wrong buoys do not count');
+      game.toggleFlag(wrong);
+      expect(game.isWon, isTrue);
+    });
+
     test('restarting the board is a fresh attempt', () {
       final game = MineGame(ringBoard());
       final b = game.board;

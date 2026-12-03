@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Phones stay in portrait. Browsers ignore this.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // In a desktop browser the right mouse button drops a buoy, so the
+  // browser's own right-click menu has to stay out of the way.
+  if (kIsWeb) await BrowserContextMenu.disableContextMenu();
   // Phones get real (for now: test) AdMob ads; the web gets placeholders.
   final services = await GameServices.create(
     gameId: MineBoardGenerator.gameId,
