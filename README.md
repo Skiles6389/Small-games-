@@ -228,8 +228,18 @@ sweeping around a number, both ways to win, hitting a mine, the one extra
 life), saving and resuming, stats and the daily streak, and the screens: a
 brand-new player who has touched no setting, the banner never overlapping
 the sea or the buttons, the full-screen ad after every third finished game,
-and small phones. For the islands they check, on nine sizes of screen from
-a small phone to a desktop window and on every size of board, that no
+and small phones. For the big seas they check that sixty Expert and sixty
+Admiral boards in a row need no guess and keep their mines evenly spread;
+that Easy, Medium and Hard boards are the ones they always were; that a
+tap sweeps, a hold marks, and a drag or a pinch does neither (however
+slowly the pinch starts); that the button shows the whole sea and goes
+back to the ship; that a far-off sea is zoomed, not swept, by a tap; that
+the explosion shows the whole field and the extra life goes back to where
+the player was; that the picture of the sea is not made again for every
+frame; that no more than 48 explosions are drawn in full at a time; and
+that it all fits six sizes of screen. For the islands they check, on nine
+sizes of screen from a small phone to a desktop window and on every size
+of board, that no
 island touches the banner, the counter, the sea, the text or the buttons
 (also with a notch, with larger text, with the banner gone, during an
 explosion and under the game-over panel), that a board always gets the
@@ -402,28 +412,93 @@ and mark it with a buoy, so the ship is safe from the blast.
   hint from the daily streak if there is one, otherwise a video.
 - **No guessing.** Every board is checked by a solver before it is handed
   out: it can be finished from the ship by reasoning alone. Easy boards
-  never need more than one number looked at; Medium and Hard sometimes need
+  never need more than one number looked at; the other sizes sometimes need
   two neighbouring numbers compared.
 - **Daily minefield.** The same Medium board for everyone each day. It uses
   the same streak, rewards, calendar and color themes as Sudoku (each game
   keeps its own streak).
-- Statistics per size, pause (which covers the sea), and the game in
-  progress is saved and can be continued.
+- Statistics and a best time for each size, pause (which covers the sea),
+  and the game in progress is saved and can be continued.
 
-| Size | Sea | Mines |
-| --- | --- | --- |
-| Easy | 9 × 9 | 10 |
-| Medium | 11 × 15 | 24 |
-| Hard | 13 × 17 | 40 |
+| Size | Sea | Tiles | Mines | Mines in 100 tiles |
+| --- | --- | --- | --- | --- |
+| Easy | 9 × 9 | 81 | 10 | 12 |
+| Medium | 11 × 15 | 165 | 24 | 15 |
+| Hard | 13 × 17 | 221 | 40 | 18 |
+| Expert | 17 × 29 | 493 | 99 | 20 |
+| Admiral | 25 × 39 | 975 | 200 | 21 |
 
-The sides are odd numbers so the ship can sit exactly in the middle. On a
-normal phone every size is shown whole. Only if that would make the tiles
-too small to tap (a big sea on a small phone) does the sea become one you
-drag around and pinch to zoom.
+The sides are odd numbers so the ship can sit exactly in the middle.
+Expert and Admiral have the share of mines of the classic "expert" board
+(99 mines in 16 × 30, which is 21 in 100); Admiral is twice the size of
+Expert and more than four times the size of Hard.
+
+On a normal phone Easy, Medium and Hard are shown whole. Expert and
+Admiral are far too big for that, and are seas to move around in (see "Big
+seas" below). So is any size that would not fit with tiles big enough to
+tap, such as Hard on a very small phone.
 
 Round the minefield lies a chain of tropical islands (see "The islands"
 below). They are scenery only: they never cover a tile or a button, and
 nothing about them can be tapped.
+
+### Big seas: zooming and moving around
+
+Expert and Admiral open with the ship in the middle of the screen and
+tiles at a comfortable 34 points, the same as Easy. From there:
+
+- **Drag** to move the sea. **Pinch** (or turn the mouse wheel) to zoom:
+  in as far as 54-point tiles, out as far as the whole sea with its
+  islands round it.
+- **The small button** at the end of the line under the sea shows the
+  whole sea; pressed again, it goes back to the ship. It lives under the
+  sea so that it can never cover a tile.
+- **A tap is a tap and a drag is a drag.** A finger that moves more than a
+  few points drags the sea and sweeps nothing; one that stays put taps.
+  The two fingers of a pinch never sweep or mark anything, however slowly
+  the pinch starts. A hold has to last a third of a second on a sea that
+  is dragged about (a quarter elsewhere), so that a finger resting before
+  a drag does not leave a buoy behind.
+- **Zoomed far out, a tap zooms in.** Where the tiles are smaller on screen
+  than 22 points (10 for a mouse, which can point at less), a tap does not
+  sweep: it brings the view in to that spot. On a sea of two hundred mines
+  a tap that lands one tile off should not be possible.
+- **The view follows the game.** When a mine goes off it glides out to
+  show the whole field going up; after an extra life it goes back to
+  where the player was. "Try again" starts at the ship. When the sea is
+  cleared it glides out for the all-clear. A sonar scan that clears water
+  out of view takes the view there.
+- **Hard** is shown whole as before, but its tiles are on the small side
+  on a phone (28 points), so it can now be pinched larger and then dragged
+  about; the button puts it back.
+
+The islands lie round the edge of a big sea and are part of what is zoomed
+and dragged.
+
+**How a big board is made.** Laying mines at random until a layout
+happens to need no guess is how Easy, Medium and Hard are made, and it is
+hopeless at this size. So a big board is laid at random and then played
+through by the solver. Wherever the solver is stuck (a player would have
+to guess), the tiles round one number at the edge of the clear water are
+emptied of mines, or filled, and the mines are swapped with tiles further
+out that no number can see yet. That number then says all there is to
+say, and the solver gets on. Moving a mine changes the numbers next to
+it, so the board is played through again from the ship until a whole pass
+needs no mine moved: that pass is the proof that no guess is needed. On
+average three of Expert's 99 mines and five of Admiral's 200 are moved,
+and the mines stay evenly spread. (This is the method of Simon Tatham's
+"Mines".)
+
+It takes about a thousandth of a second (measured in a release build in
+Chrome on the development machine: Expert half a millisecond, Admiral one;
+the slowest of 500 Admiral boards took five). It is capped all the same
+(12 layouts of 40 passes), it is done in steps that stop to let a frame be
+drawn if they have been going for 8 milliseconds, and the game shows
+**"Charting the minefield…"** if a board is not ready after a quarter of a
+second. In practice nobody will see it.
+
+Easy, Medium and Hard boards, and with them the daily board, are made
+exactly as before; a test pins them.
 
 ### How Minefield looks and moves
 
@@ -455,7 +530,8 @@ nothing about them can be tapped.
   red and white with a lamp and a small flag, and bob.
 - **The explosion** takes just under two seconds: a flash, then each mine
   goes up in turn (fireball, shock ring, spray, debris, smoke) and last of
-  all the ship.
+  all the ship. On a big sea the view glides out so that the whole field
+  is seen going up.
 - **Waters cleared:** a wide sonar sweep, signal flares from the ship as
   she gets under way, and (with sound on) her horn. The results screen
   shows her firing flares with a buoy floating over every mine.
@@ -510,9 +586,22 @@ The phone's own "reduce motion" setting does the same without being asked.
 
 **Keeping it quick.** A moving sea must not make the game sluggish:
 
-- The sea itself (hundreds of tiles and numbers) is drawn into one picture
-  and only redrawn when the game changes. Each frame is that picture plus
-  the few things that move.
+- The sea itself (hundreds of tiles and numbers, a thousand on Admiral)
+  is drawn into one picture, and only drawn again when its water changes:
+  once for a sweep, never for a buoy, a drag or a tick of the clock. Water
+  that is opening is drawn on top of the picture, a handful of tiles a
+  frame, until it is clear. Each frame is that picture plus the few things
+  that move. The picture is as sharp as the screen and the zoom call for,
+  up to 8 million pixels: that is as sharp as the screen for every size
+  except Admiral on the sharpest phones (nine tenths there), and softer
+  when a big sea is zoomed far in.
+- On a big sea only what is in view is drawn on top of the picture: waves,
+  glints, buoys, mines, explosions.
+- Two hundred mines are not two hundred explosions to draw. At most 48 are
+  drawn in full at a time; the rest, and all of them when the sea is
+  zoomed out too far to tell the difference, are drawn from ready-made
+  pictures of fire, ring, smoke and spray, all in a single call. Mines,
+  and buoys on a sea that is zoomed far out, are drawn the same way.
 - The ship is some eighty shapes. She is drawn once into a picture as
   well (another for the wreck), and each frame moves that picture; only
   her radar, her lights and the foam round her are drawn live.
@@ -747,3 +836,11 @@ These ready-made pieces can be dropped into the new game too:
   does the same for the daily minefield.
 - The two games are separate apps with separate saved data. On the web they
   share one site, so each keeps its data under its own name there too.
+- The picture of the sea in Minefield is deliberately one picture, however
+  big the sea. Cutting it into pieces (to make only the part in view, at
+  full sharpness) worked in the browser, but on the Android emulator it
+  crashed the emulator's own software renderer as soon as an Expert or
+  Admiral board opened, with Flutter's default renderer for Android
+  (Impeller on OpenGL ES). A real phone draws with a real graphics chip
+  and may well not mind, but that has not been tried; the single picture
+  has been in the game since its first version.
