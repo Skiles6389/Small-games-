@@ -1017,7 +1017,8 @@ void main() {
   });
 
   group('the size of the sea', () {
-    testWidgets('on a phone every size is shown whole, with tappable tiles', (
+    testWidgets('on a phone Easy, Medium and Hard are shown whole, with '
+        'tappable tiles; Expert and Admiral are seas to move around in', (
       tester,
     ) async {
       usePhoneScreen(tester);
@@ -1035,6 +1036,18 @@ void main() {
         final board = tester.widget<MinefieldBoard>(
           find.byType(MinefieldBoard),
         );
+        if (d.cells > Difficulty.hard.cells) {
+          // Far too big to show whole: at a comfortable size, to drag.
+          expect(
+            find.byKey(const ValueKey('minefield-pan')),
+            findsOneWidget,
+            reason: d.label,
+          );
+          expect(board.cellSize, MinefieldView.panCell);
+          await tester.pageBack();
+          await tester.pumpAndSettle();
+          continue;
+        }
         expect(
           find.byKey(const ValueKey('minefield-pan')),
           findsNothing,

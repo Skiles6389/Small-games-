@@ -126,7 +126,9 @@ class GameController extends ChangeNotifier {
     Difficulty difficulty, {
     int? seed,
   }) async {
-    final board = MineBoardGenerator.generate(
+    // (In steps, so that a big sea on a slow phone can not hold the
+    // screen up while its mines are laid.)
+    final board = await MineBoardGenerator.generateInSteps(
       difficulty,
       seed: seed ?? _randomSeed(),
     );
