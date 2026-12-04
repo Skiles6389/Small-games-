@@ -11,6 +11,21 @@ import 'package:material_ui/material_ui.dart';
 /// `test/flutter_test_config.dart`), because a sea that never stops moving
 /// never lets a test "wait until nothing moves". Players who ask for less
 /// motion get a still sea whatever this says.
+/// The layout of the picture `NavalArt.paintBlastSheet` draws: four
+/// square tiles in a row.
+abstract final class BlastSheet {
+  /// The side of each tile, in pixels.
+  static const tile = 96;
+  static const count = 4;
+  static const fire = 0;
+  static const ring = 1;
+  static const smoke = 2;
+  static const spray = 3;
+
+  /// How thick the shock ring is drawn, as a share of its tile.
+  static const ringWidth = 0.03;
+}
+
 class NavalMotion {
   const NavalMotion._();
 
@@ -1382,6 +1397,11 @@ class NavalArt {
 
   // ---- Explosions ------------------------------------------------------------
 
+  /// Counts the explosions [paintBlast] has drawn (for tests: a big sea
+  /// must not draw two hundred of them in full every frame).
+  @visibleForTesting
+  static int blastsPaintedInFull = 0;
+
   /// One mine going up at [center]. [t] runs from 0 to 1: a flash and a
   /// fireball, a shock ring racing out over the water, spray and debris
   /// thrown clear, then smoke. [seed] scatters the pieces differently for
@@ -1395,6 +1415,7 @@ class NavalArt {
     int seed = 0,
   }) {
     if (t <= 0 || t >= 1) return;
+    blastsPaintedInFull++;
     final out = Curves.easeOutCubic.transform(t);
 
     // Smoke first, so the fire sits on top of it.
@@ -1482,6 +1503,133 @@ class NavalArt {
       );
       canvas.restore();
     }
+  }
+
+  /// The four pictures [paintBlasts] is made of, side by side (see
+  /// [BlastSheet]): the fireball, a shock ring, a puff of smoke and a
+  /// drop of spray. Each is drawn as big as its tile allows.
+  static void paintBlastSheet(Canvas canvas, NavalPalette p) {
+    const tile = BlastSheet.tile * 1.0;
+    Offset middle(int index) => Offset(tile * (index + 0.5), tile / 2);
+    const radius = tile / 2 - 2;
+    // The fireball: outer flame, hot middle, white core.
+    canvas.drawCircle(
+      middle(BlastSheet.fire),
+      radius,
+      Paint()..color = p.fireOuter.withValues(alpha: 0.9),
+    );
+    canvas.drawCircle(
+      middle(BlastSheet.fire),
+      radius * 0.72,
+      Paint()..color = p.fireMid.withValues(alpha: 0.95),
+    );
+    canvas.drawCircle(
+      middle(BlastSheet.fire),
+      radius * 0.42,
+      Paint()..color = p.fireCore,
+    );
+    canvas.drawCircle(
+      middle(BlastSheet.ring),
+      radius - BlastSheet.ringWidth * tile / 2,
+      Paint()
+        ..color = p.foam
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = BlastSheet.ringWidth * tile,
+    );
+    canvas.drawCircle(
+      middle(BlastSheet.smoke),
+      radius,
+      Paint()..color = p.smoke,
+    );
+    canvas.drawCircle(
+      middle(BlastSheet.spray),
+      radius,
+      Paint()..color = p.foam,
+    );
+  }
+
+  /// Many mines going up at once, drawn from the pictures of
+  /// [paintBlastSheet] in a single call: the same smoke, shock ring,
+  /// fireball and spray as [paintBlast], without the debris and with
+  /// less spray. For each one: where it is, how far along (0 to 1) and a
+  /// number to tell it from the others.
+  static void paintBlasts(
+    Canvas canvas,
+    ui.Image sheet,
+    List<(Offset, double, int)> blasts,
+    double size,
+  ) {
+    final transforms = <RSTransform>[];
+    final sources = <Rect>[];
+    final colors = <Color>[];
+    const tile = BlastSheet.tile * 1.0;
+    void add(int picture, Offset center, double radius, double alpha) {
+      if (alpha <= 0.01 || radius <= 0) return;
+      final scale = radius / (tile / 2 - 2);
+      transforms.add(
+        RSTransform(
+          scale,
+          0,
+          center.dx - scale * tile / 2,
+          center.dy - scale * tile / 2,
+        ),
+      );
+      sources.add(Rect.fromLTWH(tile * picture, 0, tile, tile));
+      colors.add(Colors.white.withValues(alpha: alpha.clamp(0.0, 1.0)));
+    }
+
+    // Layer by layer, so that all the smoke lies under all the fire.
+    for (final (center, t, seed) in blasts) {
+      if (t <= 0.3) continue;
+      final s = (t - 0.3) / 0.7;
+      for (var k = 0; k < 2; k++) {
+        final side = scatter(seed, 40 + k) - 0.5;
+        add(
+          BlastSheet.smoke,
+          center + Offset(size * (side * 0.9 + 0.3 * s), -size * 0.75 * s),
+          size * (0.3 + 0.45 * s) * (0.7 + 0.5 * scatter(seed, 50 + k)),
+          0.5 * math.sin(math.pi * s),
+        );
+      }
+    }
+    for (final (center, t, _) in blasts) {
+      final out = Curves.easeOutCubic.transform(t);
+      add(BlastSheet.ring, center, size * (0.35 + 1.9 * out), 0.5 * (1 - t));
+    }
+    for (final (center, t, _) in blasts) {
+      if (t >= 0.62) continue;
+      final f = t / 0.62;
+      add(
+        BlastSheet.fire,
+        center,
+        size * (0.28 + 0.78 * Curves.easeOutCubic.transform(f)),
+        1 - Curves.easeInQuad.transform(f),
+      );
+    }
+    for (final (center, t, seed) in blasts) {
+      final out = Curves.easeOutCubic.transform(t);
+      for (var k = 0; k < 4; k++) {
+        final angle = (k + scatter(seed, k)) * 2 * math.pi / 4;
+        final reach = size * (0.45 + (0.9 + scatter(seed, k + 11)) * out);
+        add(
+          BlastSheet.spray,
+          center + Offset(math.cos(angle), math.sin(angle)) * reach,
+          size * (0.045 + 0.06 * scatter(seed, k + 22)) * (1 - t * 0.7),
+          0.85 * (1 - t),
+        );
+      }
+    }
+    if (transforms.isEmpty) return;
+    canvas.drawAtlas(
+      sheet,
+      transforms,
+      sources,
+      colors,
+      // Each picture, faded by its color's opacity.
+      BlendMode.modulate,
+      null,
+      Paint()..filterQuality = FilterQuality.low,
+    );
   }
 
   // ---- The all-clear ---------------------------------------------------------

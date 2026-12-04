@@ -59,6 +59,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   /// panel).
   String? _extraLifeNote;
 
+  /// What the view button (whole sea / back to the ship) does right now.
+  final SeaViewControls _view = SeaViewControls();
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +76,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _c.removeListener(_onChanged);
     _c.dispose();
+    _view.dispose();
     super.dispose();
   }
 
@@ -413,6 +417,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: MinefieldView(
               controller: _c,
+              controls: _view,
               onBlastDone: _onBlastDone,
               onAllClearDone: _onAllClearDone,
               overlays: [
@@ -460,8 +465,35 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         SceneryKeepClear(
           child: SizedBox(
             height: 44,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+            // A sea that can be zoomed has a small button at the end of
+            // this line: the whole sea, or back to the ship. (Down here
+            // it can never cover a cell.)
+            child: ListenableBuilder(
+              listenable: _view,
+              builder: (context, line) {
+                final action = _view.action;
+                if (action == null) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: line,
+                  );
+                }
+                return Row(
+                  children: [
+                    // (As wide as the button, to keep the line centered.)
+                    const SizedBox(width: SeaViewButton.width + 12),
+                    Expanded(child: line!),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: SeaViewButton(
+                        action: action,
+                        enabled: playable,
+                        onTap: _view.press,
+                      ),
+                    ),
+                  ],
+                );
+              },
               child: Center(
                 child: Text(
                   _goalLine(),
