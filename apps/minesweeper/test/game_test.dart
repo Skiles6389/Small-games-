@@ -526,6 +526,84 @@ void main() {
       s.feedback.sounds as RecordingSoundPlayer;
 
   group('GameController', () {
+    test(
+      'Expert and Admiral each keep their own stats and best time',
+      () async {
+        final services = newServices();
+        for (final (d, seconds) in [
+          (Difficulty.expert, 301),
+          (Difficulty.admiral, 902),
+        ]) {
+          final c = await GameController.newGame(services, d, seed: 11);
+          expect(c.statsMode, d.name);
+          expect(c.game.board.difficulty, d);
+          expect(c.game.board.noGuess, isTrue);
+          c.resumeTimer();
+          c.game.elapsedSeconds = seconds;
+          for (final mine in minesOf(c.game.board)) {
+            c.longPress(mine);
+          }
+          expect(c.isWon, isTrue);
+          await Future<void>.delayed(Duration.zero);
+          expect(c.outcome!.difficulty, d);
+          expect(c.outcome!.mines, d.mines);
+          expect(c.outcome!.isNewBest, isTrue);
+          c.dispose();
+        }
+        final expert = services.stats.statsFor('expert');
+        final admiral = services.stats.statsFor('admiral');
+        expect((expert.played, expert.won, expert.bestSeconds), (1, 1, 301));
+        expect((admiral.played, admiral.won, admiral.bestSeconds), (1, 1, 902));
+        for (final other in ['easy', 'medium', 'hard', 'daily']) {
+          expect(services.stats.statsFor(other).played, 0, reason: other);
+        }
+
+        // A slower Expert win does not touch the best time, and never
+        // Admiral's.
+        final c = await GameController.newGame(
+          services,
+          Difficulty.expert,
+          seed: 12,
+        );
+        c.resumeTimer();
+        c.game.elapsedSeconds = 400;
+        for (final mine in minesOf(c.game.board)) {
+          c.longPress(mine);
+        }
+        await Future<void>.delayed(Duration.zero);
+        expect(c.outcome!.isNewBest, isFalse);
+        expect(c.outcome!.previousBestSeconds, 301);
+        expect(services.stats.statsFor('expert').bestSeconds, 301);
+        expect(services.stats.statsFor('admiral').bestSeconds, 902);
+        c.dispose();
+      },
+    );
+
+    test('a big game is saved and continued like any other', () async {
+      final services = newServices();
+      final c = await GameController.newGame(
+        services,
+        Difficulty.admiral,
+        seed: 5,
+      );
+      final safe = hiddenSafeCells(c.game).first;
+      final mine = minesOf(c.game.board).first;
+      c.resumeTimer();
+      c.tap(safe);
+      c.longPress(mine);
+      c.dispose();
+      await Future<void>.delayed(Duration.zero);
+
+      final again = GameController.resume(services)!;
+      expect(again.game.board.difficulty, Difficulty.admiral);
+      expect(again.game.board.mines, c.game.board.mines);
+      expect(again.game.board.cells, 975);
+      expect(again.game.revealed[safe], isTrue);
+      expect(again.game.flagged[mine], isTrue);
+      expect(again.game.flagCount, 1);
+      again.dispose();
+    });
+
     test('a new game is saved, counted and ready to continue', () async {
       final services = newServices();
       expect(GameController.resume(services), isNull);

@@ -1,4 +1,5 @@
 import 'difficulty.dart';
+import 'sea_grid.dart';
 
 /// Where the mines are on one board, and where the ship sits. It never
 /// changes during a game (the game's progress lives in `MineGame`).
@@ -16,10 +17,8 @@ class MineBoard {
     this.noGuess = true,
   }) : assert(mines.length == columns * rows),
        mines = List.unmodifiable(mines),
-       ship = List.unmodifiable(shipCells(columns, rows)) {
-    neighbours = List.unmodifiable([
-      for (var i = 0; i < cells; i++) List<int>.unmodifiable(_around(i)),
-    ]);
+       ship = List.unmodifiable(shipCells(columns, rows)),
+       neighbours = SeaGrid(columns, rows).neighbours {
     counts = List.unmodifiable([
       for (var i = 0; i < cells; i++)
         neighbours[i].where((n) => this.mines[n]).length,
@@ -49,7 +48,7 @@ class MineBoard {
   final List<int> ship;
 
   /// The cells touching each cell (up to eight).
-  late final List<List<int>> neighbours;
+  final List<List<int>> neighbours;
 
   /// How many mines touch each cell.
   late final List<int> counts;
@@ -136,21 +135,6 @@ class MineBoard {
   /// See [_flood]. The result is in the order the water opens.
   List<int> flood(Iterable<int> starts, {bool Function(int)? blocked}) =>
       _flood(starts, blocked: blocked);
-
-  List<int> _around(int i) {
-    final c = columnOf(i);
-    final r = rowOf(i);
-    return [
-      for (var dr = -1; dr <= 1; dr++)
-        for (var dc = -1; dc <= 1; dc++)
-          if ((dr != 0 || dc != 0) &&
-              c + dc >= 0 &&
-              c + dc < columns &&
-              r + dr >= 0 &&
-              r + dr < rows)
-            (r + dr) * columns + c + dc,
-    ];
-  }
 
   Map<String, dynamic> toJson() => {
     'difficulty': difficulty.name,

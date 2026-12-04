@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'minefield_view.dart';
 import 'naval_art.dart';
 
 /// Lettering in the style of a stencil: heavy capitals with a thin break
@@ -349,4 +350,66 @@ class NavalButton extends StatelessWidget {
 
   /// Free sonar scans are worth pointing out.
   bool get _free => tag != null && tag!.endsWith('FREE');
+}
+
+/// The small button under a sea that can be zoomed: "show the whole sea"
+/// or "back to the ship", whichever [action] is.
+class SeaViewButton extends StatelessWidget {
+  const SeaViewButton({
+    super.key,
+    required this.action,
+    required this.onTap,
+    this.enabled = true,
+  });
+
+  final SeaViewAction action;
+  final VoidCallback onTap;
+  final bool enabled;
+
+  static const width = 44.0;
+  static const height = 34.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CalmColors.of(context);
+    final whole = action == SeaViewAction.showWhole;
+    final label = whole ? 'Show the whole sea' : 'Back to the ship';
+    return Semantics(
+      label: label,
+      button: true,
+      enabled: enabled,
+      onTap: enabled ? onTap : null,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.4,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('sea-view-button'),
+              borderRadius: BorderRadius.circular(9),
+              onTap: enabled ? onTap : null,
+              child: HullPlate(
+                radius: 9,
+                rivets: false,
+                padding: EdgeInsets.zero,
+                child: SizedBox(
+                  width: width,
+                  height: height,
+                  child: Icon(
+                    whole
+                        ? Icons.zoom_out_map_rounded
+                        : Icons.my_location_rounded,
+                    size: 19,
+                    color: colors.text,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

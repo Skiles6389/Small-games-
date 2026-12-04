@@ -179,7 +179,13 @@ const phones = {
 void main() {
   group('the islands never cover the board or the controls', () {
     for (final MapEntry(key: name, value: size) in phones.entries) {
-      for (final level in const ['Easy', 'Medium', 'Hard']) {
+      for (final level in const [
+        'Easy',
+        'Medium',
+        'Hard',
+        'Expert',
+        'Admiral',
+      ]) {
         testWidgets('$level on $name (${size.width.round()}x'
             '${size.height.round()})', (tester) async {
           useScreen(tester, size);
@@ -307,10 +313,16 @@ void main() {
   });
 
   group('where there is room', () {
-    testWidgets('an ordinary phone has islands above and below every size of '
-        'board, and Easy has them at the sides too', (tester) async {
+    testWidgets('an ordinary phone has islands above and below every board '
+        'that is shown whole, and Easy has them at the sides too', (
+      tester,
+    ) async {
       for (final (level, seed) in [
-        for (final level in Difficulty.values)
+        for (final level in const [
+          Difficulty.easy,
+          Difficulty.medium,
+          Difficulty.hard,
+        ])
           for (var seed = 1; seed <= 6; seed++) (level, seed),
       ]) {
         useScreen(tester, const Size(390, 844));

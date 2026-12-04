@@ -31,6 +31,7 @@ class SceneryBackdrop extends StatefulWidget {
     this.alsoClear,
     this.runsOffEdges = true,
     this.fillsWindow = false,
+    this.most = Archipelago.most,
   });
 
   final int seed;
@@ -49,6 +50,9 @@ class SceneryBackdrop extends StatefulWidget {
   /// backdrop under a top bar is not: its islands do not run off the top.
   final bool fillsWindow;
 
+  /// The most islands there may be (see [Archipelago.most]).
+  final int most;
+
   @override
   State<SceneryBackdrop> createState() => SceneryBackdropState();
 }
@@ -60,9 +64,9 @@ class SceneryBackdropState extends State<SceneryBackdrop>
   late final SeaClock _sea = SeaClock(this);
   bool _still = false;
 
-  // The picture of everything that stands still, and what it was made
-  // for.
-  ui.Image? _picture;
+  // The picture of everything that stands still (in as many pieces as
+  // it takes to leave out what is hidden), and what it was made for.
+  List<(ui.Image, Rect)> _pieces = const [];
   Archipelago? _plan;
   List<Object?> _madeFor = const [];
 
@@ -102,8 +106,15 @@ class SceneryBackdropState extends State<SceneryBackdrop>
   @override
   void dispose() {
     _sea.dispose();
-    _picture?.dispose();
+    _dropPieces();
     super.dispose();
+  }
+
+  void _dropPieces() {
+    for (final (image, _) in _pieces) {
+      image.dispose();
+    }
+    _pieces = const [];
   }
 
   /// The rectangles to keep clear, as the layout has them right now, in
@@ -150,7 +161,12 @@ class SceneryBackdropState extends State<SceneryBackdrop>
 
   /// The picture of the still scenery for this layout: made on the first
   /// call, and again only if the layout, the board or the colors change.
-  ui.Image _pictureFor(
+  ///
+  /// The part that is always hidden (see [_hidden]) is left out: where
+  /// there is one, the picture is the four strips round it. Their pixels
+  /// then all go on scenery that shows, which keeps the islands round a
+  /// very big sea sharp.
+  List<(ui.Image, Rect)> _pictureFor(
     Size size,
     NavalPalette palette,
     int paletteId,
@@ -177,36 +193,85 @@ class SceneryBackdropState extends State<SceneryBackdrop>
       widget.seed,
       paletteId,
       edges,
+      widget.most,
       ...keepClear,
     ];
-    final current = _picture;
-    if (current != null && _same(madeFor, _madeFor)) return current;
+    if (_pieces.isNotEmpty && _same(madeFor, _madeFor)) return _pieces;
 
     final plan = Archipelago.plan(
       size: size,
       keepClear: keepClear,
       seed: widget.seed,
       spill: edges,
-    );
-    // No sharper than the screen, and no bigger than four million pixels
-    // however big the window is.
-    final scale = math.min(
-      pixelRatio,
-      math.sqrt(4e6 / (size.width * size.height)),
+      most: widget.most,
     );
     final recorder = ui.PictureRecorder();
-    IslandArt.paintStill(Canvas(recorder)..scale(scale), size, plan, palette);
+    IslandArt.paintStill(Canvas(recorder), size, plan, palette);
     final recorded = recorder.endRecording();
-    final image = recorded.toImageSync(
-      (size.width * scale).ceil(),
-      (size.height * scale).ceil(),
-    );
+    final whole = Offset.zero & size;
+    final hidden = _hidden?.intersect(whole);
+    final parts = [
+      if (hidden == null || hidden.width <= 0 || hidden.height <= 0)
+        whole
+      else ...[
+        Rect.fromLTRB(0, 0, size.width, hidden.top),
+        Rect.fromLTRB(0, hidden.bottom, size.width, size.height),
+        Rect.fromLTRB(0, hidden.top, hidden.left, hidden.bottom),
+        Rect.fromLTRB(hidden.right, hidden.top, size.width, hidden.bottom),
+      ],
+    ].where((part) => part.width > 0 && part.height > 0).toList();
+    // No sharper than the screen, and no more than four million pixels
+    // in all, however big the window is.
+    final area = parts.fold(0.0, (sum, part) => sum + part.width * part.height);
+    final scale = math.min(pixelRatio, math.sqrt(4e6 / math.max(1.0, area)));
+    _dropPieces();
+    _pieces = [
+      // (A long strip is cut into lengths: no picture is longer than
+      // [longestPiece] pixels, which every phone can hold.)
+      for (final part in parts.expand((part) => _lengths(part, scale)))
+        () {
+          final piece = ui.PictureRecorder();
+          Canvas(piece)
+            ..scale(scale)
+            ..translate(-part.left, -part.top)
+            ..drawPicture(recorded);
+          final drawn = piece.endRecording();
+          final width = (part.width * scale).ceil();
+          final height = (part.height * scale).ceil();
+          final image = drawn.toImageSync(width, height);
+          drawn.dispose();
+          return (
+            image,
+            Rect.fromLTWH(part.left, part.top, width / scale, height / scale),
+          );
+        }(),
+    ];
     recorded.dispose();
-    current?.dispose();
-    _picture = image;
     _plan = plan;
     _madeFor = madeFor;
-    return image;
+    return _pieces;
+  }
+
+  /// The most pixels along one side of a piece of the picture. (Every
+  /// phone's graphics chip can hold a picture this size; not every one
+  /// can hold a bigger one.)
+  static const longestPiece = 2048;
+
+  /// [part] cut across into pieces no longer than [longestPiece] pixels
+  /// at [scale] pixels per logical pixel.
+  static Iterable<Rect> _lengths(Rect part, double scale) sync* {
+    final across = (part.width * scale / longestPiece).ceil();
+    final down = (part.height * scale / longestPiece).ceil();
+    for (var row = 0; row < down; row++) {
+      for (var column = 0; column < across; column++) {
+        yield Rect.fromLTRB(
+          part.left + part.width * column / across,
+          part.top + part.height * row / down,
+          part.left + part.width * (column + 1) / across,
+          part.top + part.height * (row + 1) / down,
+        );
+      }
+    }
   }
 
   static bool _same(List<Object?> a, List<Object?> b) {
@@ -264,7 +329,7 @@ class _SceneryPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final picture = state._pictureFor(
+    final pieces = state._pictureFor(
       size,
       palette,
       paletteId,
@@ -275,34 +340,12 @@ class _SceneryPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     // Only the parts that can be seen: on most screens the board hides
     // more than half of the sea behind it.
-    final scale = picture.width / size.width;
-    final whole = Offset.zero & size;
-    final hidden = state._hidden?.intersect(whole);
     final paint = Paint()..filterQuality = FilterQuality.low;
-    for (final part
-        in hidden == null || hidden.width <= 0 || hidden.height <= 0
-            ? [whole]
-            : [
-                Rect.fromLTRB(0, 0, size.width, hidden.top),
-                Rect.fromLTRB(0, hidden.bottom, size.width, size.height),
-                Rect.fromLTRB(0, hidden.top, hidden.left, hidden.bottom),
-                Rect.fromLTRB(
-                  hidden.right,
-                  hidden.top,
-                  size.width,
-                  hidden.bottom,
-                ),
-              ]) {
-      if (part.isEmpty) continue;
+    for (final (image, place) in pieces) {
       canvas.drawImageRect(
-        picture,
-        Rect.fromLTRB(
-          part.left * scale,
-          part.top * scale,
-          part.right * scale,
-          part.bottom * scale,
-        ),
-        part,
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        place,
         paint,
       );
     }

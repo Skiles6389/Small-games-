@@ -231,7 +231,8 @@ class Archipelago {
   static const smallestReach = 12.0;
   static const largestReach = 130.0;
 
-  /// The most islands on one screen.
+  /// The most islands on one screen. (A scene much bigger than a screen,
+  /// the strip of sea round an Admiral board for one, asks for more.)
   static const most = 14;
 
   /// Plans the islands for a screen of [size].
@@ -240,12 +241,18 @@ class Archipelago {
   /// the counter, the buttons. [spill] is how far islands may reach past
   /// each edge of the screen (so that some lie half out of the picture);
   /// it should be zero on any side that is not the edge of the window.
+  /// [most] is the most islands there may be.
   factory Archipelago.plan({
     required Size size,
     required List<Rect> keepClear,
     required int seed,
     EdgeInsets spill = EdgeInsets.zero,
+    int most = Archipelago.most,
   }) {
+    // A scene that may hold more islands than a screen is a long shore:
+    // it gets more tries per stretch as well, so that they are not few
+    // and far between.
+    final crowd = most / Archipelago.most;
     if (size.isEmpty) return Archipelago.empty(size);
     final screen = Offset.zero & size;
     final domain = Rect.fromLTRB(
@@ -280,7 +287,7 @@ class Archipelago {
       // few big islands and then smaller ones in between.
       final strip = long > short * 3;
       final tries = strip
-          ? (long / (cap * 3.4)).round().clamp(2, 10)
+          ? (long / (cap * 3.4) * crowd).round().clamp(2, (10 * crowd).round())
           : (area.width * area.height / (cap * cap * 1.3)).round().clamp(3, 14);
       // Tries to put an island of this size at this place; false if it
       // would not show, or would run into another.
