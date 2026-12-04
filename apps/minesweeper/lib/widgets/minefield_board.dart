@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,13 +28,12 @@ import 'sea_window.dart';
 /// That keeps a moving sea cheap: a frame is one picture plus the few
 /// things that move, not hundreds of tiles and numbers.
 ///
-/// A sea too big for one picture (Expert, Admiral, or any sea zoomed far
-/// in: see [longestPicture]) is drawn the same way, but its picture is
-/// cut into squares of [chunkCells] cells a side, and only the squares in
-/// view are made. A square is made again when the water in it changes,
-/// or when the view settles at a zoom it is too coarse for. A sea of a
-/// thousand tiles then costs no more than the part of it on screen, and
-/// a sweep redraws one square of it.
+/// A sea that is zoomed and moved around (it has a [window]) is drawn the
+/// same way. Its picture is made as sharp as the zoom calls for, within
+/// limits (see [pictureBudget] and [longestPicture]), and made again when
+/// the view comes to rest at another zoom. What moves on top of it is
+/// only drawn where it is in view, so a sea of a thousand tiles costs
+/// little more a frame than a small one.
 class MinefieldBoard extends StatefulWidget {
   const MinefieldBoard({
     super.key,
@@ -78,27 +76,17 @@ class MinefieldBoard extends StatefulWidget {
   /// there can be two hundred of them in view.
   static const liveBuoyCell = 20.0;
 
-  /// The side, in cells, of the squares the picture of a sea that is
-  /// moved around is cut into.
-  static const chunkCells = 6;
+  /// The most pixels along one side of the picture of the sea. (Any
+  /// phone that can run the game can hold a picture this size.)
+  static const longestPicture = 4096;
 
-  /// The most pixels along one side of a picture. (Every phone's graphics
-  /// chip can hold a picture this size; not every one a bigger one.)
-  static const longestPicture = 2048;
+  /// The most pixels the picture of the sea may have. A sea bigger than
+  /// that at the sharpness the screen and the zoom call for (Admiral on
+  /// the sharpest phones, any big sea zoomed far in) gets a picture a
+  /// little less sharp than the screen.
+  static const pictureBudget = 8.0e6;
 
-  /// The most pixels the squares in view may have between them. (Past
-  /// that they are made a little less sharp.)
-  static const pictureBudget = 5.0e6;
-
-  /// The most pixels of new pictures made in one frame, once the first
-  /// is made. When a whole screen of squares is wanted at once (the view
-  /// has just settled at a new zoom), they are made a few a frame; a
-  /// square whose turn has not come is drawn straight to the screen
-  /// meanwhile, so nothing is ever missing or out of date.
-  static const pixelsAFrame = 1.0e6;
-
-  /// Counts the pictures of the sea (or of a square of it) that have been
-  /// made (for tests).
+  /// Counts the times the picture of the sea has been made (for tests).
   @visibleForTesting
   static int seaPictures = 0;
 
@@ -172,9 +160,8 @@ class _MinefieldBoardState extends State<MinefieldBoard>
     duration: const Duration(milliseconds: 1900),
   );
 
-  /// The ready-made pictures of the sea, square by square (see
-  /// [_paintSeaPictures]). A small sea is one square.
-  final Map<int, _SeaPicture> _seaPictures = {};
+  /// The ready-made picture of the sea (see [_paintSeaPicture]).
+  _SeaPicture? _seaPicture;
   final ValueNotifier<int> _seaVersion = ValueNotifier(0);
 
   /// How the sea was last drawn: colors and sizes.
@@ -183,11 +170,9 @@ class _MinefieldBoardState extends State<MinefieldBoard>
   /// Something on the sea may have changed: look at it again.
   void _seaNeedsDrawing() => _seaVersion.value++;
 
-  void _dropSeaPictures() {
-    for (final picture in _seaPictures.values) {
-      picture.image.dispose();
-    }
-    _seaPictures.clear();
+  void _dropSeaPicture() {
+    _seaPicture?.image.dispose();
+    _seaPicture = null;
   }
 
   /// How much sharper than life size the ready-made pictures (mines,
@@ -296,7 +281,7 @@ class _MinefieldBoardState extends State<MinefieldBoard>
   void dispose() {
     _c.removeListener(_onGameChanged);
     widget.window?.onSecondFinger = null;
-    _dropSeaPictures();
+    _dropSeaPicture();
     _seaVersion.dispose();
     _dropMineStamps();
     _buoyStamp?.dispose();
@@ -423,170 +408,78 @@ class _MinefieldBoardState extends State<MinefieldBoard>
     return _blastSheet = image;
   }
 
-  /// Shows the sea in [seen] (measured from the board's top left corner)
-  /// from its ready-made pictures, making the ones that are missing or
-  /// out of date.
+  /// Shows the sea from its ready-made picture, making the picture first
+  /// if there is none or it is out of date.
   ///
-  /// The sea is cut into squares of [MinefieldBoard.chunkCells] cells a
-  /// side (a sea whose whole picture is no longer than
-  /// [MinefieldBoard.longestPicture] pixels is a single square). A square
-  /// is drawn into a picture the first time it comes into view, and
-  /// again only when the water in it (or touching it) changes, or when
-  /// the view comes to rest at a zoom the picture is too coarse, or far
-  /// too fine, for. Squares that are well out of view are let go.
-  void _paintSeaPictures(
-    Canvas canvas,
-    _SeaPainter painter,
-    Size size,
-    Rect seen,
-  ) {
+  /// The picture is of the whole sea. It is made again only when the
+  /// water changes (clear water, or the color of the frame), or when the
+  /// view comes to rest at a zoom the picture is too coarse, or far too
+  /// fine, for. It is as sharp as the screen and the zoom call for, but
+  /// has no more pixels than [MinefieldBoard.pictureBudget] and is no
+  /// longer than [MinefieldBoard.longestPicture].
+  void _paintSeaPicture(Canvas canvas, _SeaPainter painter, Size size) {
     final window = widget.window;
-    final board = _board;
-    final cell = widget.cellSize;
     final all = Offset.zero & size;
-    final wanted = painter.pixelRatio * (window?.zoom ?? 1);
+    final wanted = [
+      painter.pixelRatio * (window?.zoom ?? 1),
+      math.sqrt(MinefieldBoard.pictureBudget / (size.width * size.height)),
+      MinefieldBoard.longestPicture / math.max(size.width, size.height),
+    ].reduce(math.min);
     final resting = !(window?.zooming.value ?? false);
-    // (One square for the whole sea, unless that would be a picture too
-    // long for some phones to hold.)
-    final whole =
-        math.max(size.width, size.height) * wanted <=
-        MinefieldBoard.longestPicture;
-    final span = whole
-        ? math.max(board.columns, board.rows)
-        : MinefieldBoard.chunkCells;
-    final side = span * cell;
-    final firstColumn = (seen.left / side).floor();
-    final lastColumn = ((seen.right - 0.01) / side).floor();
-    final firstRow = (seen.top / side).floor();
-    final lastRow = ((seen.bottom - 0.01) / side).floor();
-    // No sharper than the budget allows for this many squares.
-    final inView = (lastColumn - firstColumn + 1) * (lastRow - firstRow + 1);
-    final squarePixels =
-        math.min(side + 2, size.width) * math.min(side + 2, size.height);
-    final detail = math.min(
-      wanted,
-      math.sqrt(MinefieldBoard.pictureBudget / (inView * squarePixels)),
-    );
     final clear = painter.clearNow();
-    final frame = _c.flagMode && !_game.isOver;
-    final paint = Paint();
-    var madeNow = 0.0;
-    var waiting = false;
-
-    for (var row = firstRow; row <= lastRow; row++) {
-      for (var column = firstColumn; column <= lastColumn; column++) {
-        final key = row * 4096 + column;
-        // What the square shows: the water in it and one cell round it
-        // (the foam along a square's edge depends on its neighbours).
-        final water = <int>[frame ? 1 : 0];
-        var word = 0;
-        var bits = 0;
-        for (var r = row * span - 1; r <= (row + 1) * span; r++) {
-          if (r < 0 || r >= board.rows) continue;
-          for (var c = column * span - 1; c <= (column + 1) * span; c++) {
-            if (c < 0 || c >= board.columns) continue;
-            word = word * 2 + (clear[r * board.columns + c] ? 1 : 0);
-            if (++bits == 30) {
-              water.add(word);
-              word = 0;
-              bits = 0;
-            }
-          }
-        }
+    // What the picture shows: which water is clear (thirty cells to a
+    // number), and before those whether the frame is buoy-colored.
+    final water = <int>[_c.flagMode && !_game.isOver ? 1 : 0];
+    var word = 0;
+    var bits = 0;
+    for (final open in clear) {
+      word = word * 2 + (open ? 1 : 0);
+      if (++bits == 30) {
         water.add(word);
-
-        var picture = _seaPictures[key];
-        final stale =
-            picture == null ||
-            !picture.shows(water) ||
-            (resting &&
-                (wanted > picture.madeFor * 1.12 ||
-                    wanted < picture.madeFor * 0.55));
-        if (stale) {
-          // (A sliver more than the square, so that no seam shows where
-          // two squares meet.)
-          final region = Rect.fromLTWH(
-            column * side,
-            row * side,
-            side,
-            side,
-          ).inflate(1).intersect(all);
-          final width = (region.width * detail).ceil();
-          final height = (region.height * detail).ceil();
-          if (madeNow > 0 &&
-              madeNow + width * height > MinefieldBoard.pixelsAFrame) {
-            // Enough new pictures for one frame. This square waits its
-            // turn; if what it has is out of date (or it has nothing), it
-            // is drawn straight to the screen for now.
-            waiting = true;
-            if (picture == null || !picture.shows(water)) {
-              canvas.save();
-              painter._paintSea(canvas, size, region, clear);
-              canvas.restore();
-              continue;
-            }
-          } else {
-            madeNow += width * height;
-            final recorder = ui.PictureRecorder();
-            final onto = Canvas(recorder)
-              ..scale(detail)
-              ..translate(-region.left, -region.top);
-            painter._paintSea(onto, size, region, clear);
-            final recorded = recorder.endRecording();
-            picture?.image.dispose();
-            picture = _SeaPicture(
-              image: recorded.toImageSync(width, height),
-              region: Rect.fromLTWH(
-                region.left,
-                region.top,
-                width / detail,
-                height / detail,
-              ),
-              water: water,
-              madeFor: wanted,
-            );
-            recorded.dispose();
-            _seaPictures[key] = picture;
-            MinefieldBoard.seaPictures++;
-          }
-        }
-        canvas.drawImageRect(
-          picture.image,
-          Rect.fromLTWH(
-            0,
-            0,
-            picture.image.width.toDouble(),
-            picture.image.height.toDouble(),
-          ),
-          picture.region,
-          paint
-            // (Shown much smaller than it was made, it would glitter.)
-            ..filterQuality = wanted < picture.madeFor * 0.8
-                ? FilterQuality.medium
-                : FilterQuality.low,
-        );
+        word = 0;
+        bits = 0;
       }
     }
+    water.add(word);
 
-    if (waiting) {
-      // The rest next frame.
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _seaNeedsDrawing();
-      });
+    var picture = _seaPicture;
+    final stale =
+        picture == null ||
+        !picture.shows(water) ||
+        (resting &&
+            (wanted > picture.detail * 1.12 || wanted < picture.detail * 0.55));
+    if (stale) {
+      final width = (size.width * wanted).ceil();
+      final height = (size.height * wanted).ceil();
+      final recorder = ui.PictureRecorder();
+      painter._paintSea(Canvas(recorder)..scale(wanted), size, all, clear);
+      final recorded = recorder.endRecording();
+      picture?.image.dispose();
+      picture = _SeaPicture(
+        image: recorded.toImageSync(width, height),
+        region: Rect.fromLTWH(0, 0, width / wanted, height / wanted),
+        water: water,
+        detail: wanted,
+      );
+      recorded.dispose();
+      _seaPicture = picture;
+      MinefieldBoard.seaPictures++;
     }
-
-    // Squares more than one out of view are let go.
-    _seaPictures.removeWhere((key, picture) {
-      final row = key ~/ 4096;
-      final column = key % 4096;
-      final near =
-          row >= firstRow - 1 &&
-          row <= lastRow + 1 &&
-          column >= firstColumn - 1 &&
-          column <= lastColumn + 1;
-      if (!near) picture.image.dispose();
-      return !near;
-    });
+    canvas.drawImageRect(
+      picture.image,
+      Rect.fromLTWH(
+        0,
+        0,
+        picture.image.width.toDouble(),
+        picture.image.height.toDouble(),
+      ),
+      picture.region,
+      Paint()
+        // (Shown much smaller than it was made, it would glitter.)
+        ..filterQuality = wanted < picture.detail * 0.8
+            ? FilterQuality.medium
+            : FilterQuality.low,
+    );
   }
 
   void _dropShipStamps() {
@@ -629,7 +522,7 @@ class _MinefieldBoardState extends State<MinefieldBoard>
   }
 
   void _onGameChanged() {
-    // (Only the squares of the sea whose water changed are drawn again.)
+    // (The picture of the sea is only made again if its water changed.)
     _seaNeedsDrawing();
     final event = _c.lastEvent;
     if (event != null && event.serial != _seenSerial) {
@@ -821,7 +714,7 @@ class _MinefieldBoardState extends State<MinefieldBoard>
     );
     if (look != _seaLook) {
       _seaLook = look;
-      _dropSeaPictures();
+      _dropSeaPicture();
     }
     final window = widget.window;
     final board = RawGestureDetector(
@@ -971,13 +864,13 @@ mixin _BoardGeometry on CustomPainter {
   }
 }
 
-/// A ready-made picture of the sea, or of one square of it.
+/// The ready-made picture of the sea.
 class _SeaPicture {
   const _SeaPicture({
     required this.image,
     required this.region,
     required this.water,
-    required this.madeFor,
+    required this.detail,
   });
 
   final ui.Image image;
@@ -985,12 +878,12 @@ class _SeaPicture {
   /// Where on the board the picture goes.
   final Rect region;
 
-  /// What it shows: which of its cells are clear water (thirty to a
-  /// number), and before those whether the frame is buoy-colored.
+  /// What it shows: which cells are clear water (thirty to a number), and
+  /// before those whether the frame is buoy-colored.
   final List<int> water;
 
-  /// The pixels per logical pixel the view called for when it was made.
-  final double madeFor;
+  /// Its pixels per logical pixel.
+  final double detail;
 
   bool shows(List<int> other) {
     if (other.length != water.length) return false;
@@ -1029,7 +922,7 @@ class _SeaPainter extends CustomPainter with _BoardGeometry {
     // game changes. (Hundreds of tiles and glowing numbers are far more
     // work than one picture, and the layer above repaints many times a
     // second.)
-    state._paintSeaPictures(canvas, this, size, seen);
+    state._paintSeaPicture(canvas, this, size);
     _paintOpening(canvas, size, seen);
   }
 

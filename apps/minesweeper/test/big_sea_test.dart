@@ -677,13 +677,13 @@ void main() {
     setUp(() => NavalMotion.ambient = true);
     tearDown(() => NavalMotion.ambient = false);
 
-    testWidgets('the pictures of the sea are kept while the waves move, and '
-        'a drag only makes the squares that come into view', (tester) async {
+    testWidgets('the picture of the sea is kept while the waves move and '
+        'while the sea is dragged about', (tester) async {
       useScreen(tester);
       final services = await player();
       await openFixed(tester, services, Difficulty.admiral);
       await tester.pump(const Duration(seconds: 1));
-      var made = MinefieldBoard.seaPictures;
+      final made = MinefieldBoard.seaPictures;
 
       // Four seconds of moving sea (and of the clock ticking).
       for (var frame = 0; frame < 240; frame++) {
@@ -691,60 +691,40 @@ void main() {
       }
       expect(MinefieldBoard.seaPictures, made);
 
-      // A short drag brings a row and a column of squares into view at
-      // the most; going back over the same water makes nothing new.
-      Future<void> drag(Offset by, int frames) async {
+      // A long drag, sixty frames of it, and back again.
+      for (final by in const [Offset(-360, -540), Offset(360, 540)]) {
         final gesture = await tester.startGesture(viewport(tester).center);
-        for (var step = 0; step < frames; step++) {
-          await gesture.moveBy(by / frames.toDouble());
+        for (var step = 0; step < 60; step++) {
+          await gesture.moveBy(by / 60);
           await tester.pump(const Duration(milliseconds: 16));
         }
         await gesture.up();
         await tester.pump(const Duration(seconds: 1));
       }
-
-      await drag(const Offset(-60, -40), 10);
-      expect(MinefieldBoard.seaPictures - made, lessThanOrEqualTo(8));
-      made = MinefieldBoard.seaPictures;
-      for (var k = 0; k < 3; k++) {
-        await drag(const Offset(40, 30), 8);
-        await drag(const Offset(-40, -30), 8);
-      }
       expect(MinefieldBoard.seaPictures, made);
-
-      // A long one, sixty frames of it: each square of the sea is made
-      // once at the most (the whole sea is thirty-five of them), not a
-      // screenful every frame.
-      await drag(const Offset(-360, -540), 60);
-      expect(MinefieldBoard.seaPictures - made, lessThanOrEqualTo(35));
       await closeApp(tester);
     });
 
-    testWidgets('a sweep draws the one square it changed, once, and a buoy '
-        'draws none', (tester) async {
+    testWidgets('a sweep makes the picture once, not once a frame, and a '
+        'buoy not at all', (tester) async {
       useScreen(tester);
       final services = await player();
       final game = await openFixed(tester, services, Difficulty.admiral);
       await tester.pump(const Duration(seconds: 1));
       var made = MinefieldBoard.seaPictures;
 
-      // A cell that opens alone (it touches a mine), in the middle of a
-      // square.
-      const span = MinefieldBoard.chunkCells;
-      final safe = inView(tester, hiddenSafeCells(game)).firstWhere(
-        (i) =>
-            game.board.counts[i] > 0 &&
-            game.board.columnOf(i) % span > 0 &&
-            game.board.columnOf(i) % span < span - 1 &&
-            game.board.rowOf(i) % span > 0 &&
-            game.board.rowOf(i) % span < span - 1,
-      );
+      final safe = inView(tester, hiddenSafeCells(game)).first;
       await tester.tapAt(cellOnScreen(tester, safe));
-      // The water takes half a second to open: some thirty frames.
-      for (var frame = 0; frame < 60; frame++) {
+      // The water takes half a second to open: some thirty frames. It is
+      // drawn on top of the picture meanwhile.
+      for (var frame = 0; frame < 20; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
       expect(saved(services).revealed[safe], isTrue);
+      expect(MinefieldBoard.seaPictures, made, reason: 'still opening');
+      for (var frame = 0; frame < 40; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       expect(MinefieldBoard.seaPictures - made, 1);
 
       made = MinefieldBoard.seaPictures;
@@ -755,6 +735,29 @@ void main() {
       }
       expect(saved(services).flagged[mine], isTrue);
       expect(MinefieldBoard.seaPictures, made);
+      await closeApp(tester);
+    });
+
+    testWidgets('zooming makes the picture again once the view rests, not '
+        'for every frame of the pinch', (tester) async {
+      useScreen(tester);
+      final services = await player();
+      await openFixed(tester, services, Difficulty.expert);
+      await tester.pump(const Duration(seconds: 1));
+      var made = MinefieldBoard.seaPictures;
+      // Out to the whole sea: a much smaller picture will do.
+      await tester.tap(viewButton);
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(MinefieldBoard.seaPictures - made, 1);
+      made = MinefieldBoard.seaPictures;
+      // And back to life size: a sharper one again.
+      await tester.tap(viewButton);
+      for (var frame = 0; frame < 60; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(MinefieldBoard.seaPictures - made, 1);
       await closeApp(tester);
     });
 
