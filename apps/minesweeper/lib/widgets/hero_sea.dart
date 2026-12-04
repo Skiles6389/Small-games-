@@ -47,29 +47,64 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _sea.dispose();
+    _backdrop?.dispose();
     super.dispose();
+  }
+
+  // The sky, the islands and the water never change: they are drawn once
+  // and kept as a picture.
+  ui.Image? _backdrop;
+  List<Object> _backdropFor = const [];
+
+  ui.Image _backdropPicture(Size size, NavalPalette palette, int paletteId) {
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final wanted = <Object>[size, pixelRatio, paletteId];
+    final kept = _backdrop;
+    if (kept != null &&
+        wanted.length == _backdropFor.length &&
+        [for (var i = 0; i < wanted.length; i++) wanted[i] == _backdropFor[i]]
+            .every((same) => same)) {
+      return kept;
+    }
+    final recorder = ui.PictureRecorder();
+    _paintBackdrop(Canvas(recorder)..scale(pixelRatio), size, palette);
+    final recorded = recorder.endRecording();
+    final image = recorded.toImageSync(
+      (size.width * pixelRatio).ceil(),
+      (size.height * pixelRatio).ceil(),
+    );
+    recorded.dispose();
+    kept?.dispose();
+    _backdropFor = wanted;
+    return _backdrop = image;
   }
 
   @override
   Widget build(BuildContext context) {
-    final palette = NavalPalette.of(CalmColors.of(context));
+    final colors = CalmColors.of(context);
+    final palette = NavalPalette.of(colors);
     final size = Size(widget.width, widget.height);
+    final backdrop = _backdropPicture(
+      size,
+      palette,
+      Object.hash(colors.background, colors.surface, colors.accent),
+    );
     return Semantics(
       label: widget.victory
-          ? 'The warship firing flares, with every mine marked by a buoy'
-          : 'A warship at sea, with mines below the surface',
+          ? 'The warship firing flares among the islands, with every mine '
+                'marked by a buoy'
+          : 'A warship at sea among the islands, with mines below the '
+                'surface',
       image: true,
       child: SizedBox.fromSize(
         size: size,
         child: Stack(
           children: [
-            // The sky and the water never change, so they are a layer of
-            // their own: only the things that move are drawn every frame.
-            RepaintBoundary(
-              child: CustomPaint(
-                size: size,
-                painter: _BackdropPainter(palette),
-              ),
+            RawImage(
+              image: backdrop,
+              width: size.width,
+              height: size.height,
+              fit: BoxFit.fill,
             ),
             RepaintBoundary(
               child: CustomPaint(
@@ -84,14 +119,16 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
   }
 }
 
-/// The night sky and the water: everything in the picture that stands
-/// still.
-class _BackdropPainter extends CustomPainter {
-  _BackdropPainter(this.p);
+/// The night sky, the islands on the horizon and the water: everything in
+/// the picture that stands still.
+void _paintBackdrop(Canvas canvas, Size size, NavalPalette p) =>
+    _Backdrop(p).paint(canvas, size);
+
+class _Backdrop {
+  _Backdrop(this.p);
 
   final NavalPalette p;
 
-  @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
@@ -133,6 +170,8 @@ class _BackdropPainter extends CustomPainter {
       Paint()..color = Color.lerp(p.deepWater, p.shallowWater, 0.2)!,
     );
 
+    _paintIslands(canvas, size);
+
     // ---- The water, lighter at the surface --------------------------------
     canvas.drawRect(
       Rect.fromLTRB(0, sea, w, h),
@@ -147,9 +186,120 @@ class _BackdropPainter extends CustomPainter {
     canvas.restore();
   }
 
-  @override
-  bool shouldRepaint(_BackdropPainter old) => old.p != p;
+  /// The islands round the minefield, far off on the horizon to either
+  /// side: low hills with a pale line of beach, palms, and a lighthouse
+  /// on the right-hand one (its lamp is lit by [_HeroPainter]).
+  void _paintIslands(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final sea = h * _seaLevel;
+    // At night they are dark shapes against the sky, a little lighter
+    // towards the moon.
+    final hill = Color.lerp(p.abyss, const Color(0xFF2F8C5A), 0.3)!;
+    final lit = Color.lerp(hill, p.shallowLight, 0.28)!;
+    final beach = Color.lerp(p.abyss, const Color(0xFFF3E4B8), 0.55)!;
+    final tree = Color.lerp(p.abyss, const Color(0xFF236F49), 0.22)!;
+
+    void island(double from, double to, double height, double peak) {
+      final left = w * from;
+      final right = w * to;
+      final top = sea - h * height;
+      final crest = _lerp(left, right, peak);
+      final outline = Path()
+        ..moveTo(left, sea + 2)
+        ..quadraticBezierTo(_lerp(left, crest, 0.45), top, crest, top)
+        ..quadraticBezierTo(_lerp(crest, right, 0.55), top, right, sea + 2)
+        ..close();
+      canvas.drawPath(
+        outline,
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(left, 0), Offset(right, 0), [
+            hill,
+            lit,
+          ]),
+      );
+      // The beach: a pale line where the island meets the water.
+      canvas.drawLine(
+        Offset(left + (right - left) * 0.04, sea - h * 0.006),
+        Offset(right - (right - left) * 0.04, sea - h * 0.006),
+        Paint()
+          ..color = beach
+          ..strokeWidth = h * 0.014
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    // A palm from the side: a leaning trunk and a crown of drooping
+    // fronds.
+    void palm(double at, double foot, double height, double lean) {
+      final base = Offset(w * at, sea - h * foot);
+      final crown = base + Offset(h * height * lean, -h * height);
+      final line = Paint()
+        ..color = tree
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round;
+      canvas.drawPath(
+        Path()
+          ..moveTo(base.dx, base.dy)
+          ..quadraticBezierTo(
+            base.dx + h * height * lean * 0.15,
+            base.dy - h * height * 0.6,
+            crown.dx,
+            crown.dy,
+          ),
+        line..strokeWidth = h * 0.011,
+      );
+      final reach = h * height * 0.5;
+      final fronds = Path();
+      for (final angle in const [-2.9, -2.35, -1.75, -1.2, -0.65, -0.2]) {
+        final tip = crown + Offset.fromDirection(angle, reach);
+        fronds
+          ..moveTo(crown.dx, crown.dy)
+          ..quadraticBezierTo(
+            _lerp(crown.dx, tip.dx, 0.55),
+            math.min(crown.dy, tip.dy) - reach * 0.3,
+            tip.dx,
+            tip.dy + reach * 0.42,
+          );
+      }
+      canvas.drawPath(fronds, line..strokeWidth = h * 0.012);
+    }
+
+    island(-0.06, 0.27, 0.075, 0.42);
+    palm(0.035, 0.035, 0.12, 0.25);
+    palm(0.075, 0.06, 0.15, -0.2);
+    palm(0.2, 0.035, 0.1, 0.3);
+
+    island(0.7, 1.08, 0.07, 0.62);
+    palm(0.775, 0.03, 0.1, -0.3);
+    palm(0.985, 0.03, 0.115, 0.22);
+    // The lighthouse: a pale tower with a dark gallery.
+    final foot = _lighthouse(size);
+    canvas.drawPath(
+      Path()
+        ..moveTo(foot.dx - h * 0.014, sea - h * 0.05)
+        ..lineTo(foot.dx - h * 0.009, foot.dy + h * 0.012)
+        ..lineTo(foot.dx + h * 0.009, foot.dy + h * 0.012)
+        ..lineTo(foot.dx + h * 0.014, sea - h * 0.05)
+        ..close(),
+      Paint()..color = Color.lerp(p.abyss, p.text, 0.62)!,
+    );
+    canvas.drawRect(
+      Rect.fromCenter(
+        center: foot + Offset(0, h * 0.008),
+        width: h * 0.034,
+        height: h * 0.012,
+      ),
+      Paint()..color = tree,
+    );
+  }
 }
+
+double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+/// Where the lamp of the lighthouse on the right-hand island is.
+Offset _lighthouse(Size size) =>
+    Offset(size.width * 0.945, size.height * (_seaLevel - 0.2));
 
 /// Where the waterline is, as a share of the picture's height.
 const _seaLevel = 0.47;
@@ -193,6 +343,20 @@ class _HeroPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round,
       );
     }
+
+    // The lighthouse lamp: it swells and dims as the light comes round.
+    final lamp = _lighthouse(size);
+    final beam = t == 0 ? 0.7 : math.pow(0.5 + 0.5 * math.sin(t * 1.4), 3);
+    canvas.drawCircle(
+      lamp,
+      h * (0.022 + 0.05 * beam),
+      Paint()..color = p.lamp.withValues(alpha: 0.28 * beam),
+    );
+    canvas.drawCircle(
+      lamp,
+      h * 0.011,
+      Paint()..color = p.lamp.withValues(alpha: 0.55 + 0.45 * beam),
+    );
 
     // ---- Sonar reaching down from the keel ---------------------------------
     final bob = t == 0 ? 0.0 : math.sin(t * 1.2) * 1.4;

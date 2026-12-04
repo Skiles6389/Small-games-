@@ -24,7 +24,9 @@ class NavalMotion {
 /// It looks after the phone as well:
 ///
 /// * It only asks for about thirty pictures a second. Waves are slow, and
-///   that is half the work of sixty.
+///   that is half the work of sixty. Every clock moves on at the same
+///   moments (they share the phone's own time), so two things that move
+///   on one screen are drawn together, not on alternate frames.
 /// * It watches how long the pictures really take. On a phone that can not
 ///   keep up (fewer than about twenty a second, for a few seconds running)
 ///   it stops the sea for good, so the game itself stays quick to the
@@ -48,7 +50,10 @@ class SeaClock {
   late final Ticker _ticker;
   double _before = 0;
   double _lastTick = 0;
-  double _lastShown = -1;
+  int _lastBeat = -1;
+
+  /// A beat is a thirtieth of a second of the phone's own time.
+  static const _beat = 33333;
   double _typicalFrame = 0.02;
   int _watched = 0;
   bool _gaveUp = false;
@@ -63,7 +68,7 @@ class SeaClock {
     if (on && !_gaveUp && NavalMotion.ambient) {
       if (_ticker.isActive) return;
       _lastTick = 0;
-      _lastShown = -1;
+      _lastBeat = -1;
       _watched = 0;
       _ticker.start();
     } else if (_ticker.isActive) {
@@ -86,10 +91,11 @@ class SeaClock {
         return;
       }
     }
-    final now = _before + seconds + 0.01;
-    if (now - _lastShown < 0.031) return;
-    _lastShown = now;
-    time.value = now;
+    final beat =
+        SchedulerBinding.instance.currentFrameTimeStamp.inMicroseconds ~/ _beat;
+    if (beat == _lastBeat) return;
+    _lastBeat = beat;
+    time.value = _before + seconds + 0.01;
   }
 
   void dispose() {
@@ -167,6 +173,9 @@ class NavalPalette {
 
   /// The gaps between tiles of deep water.
   final Color abyss;
+
+  /// The sea around the board, out to the islands.
+  late final Color openSea = Color.lerp(abyss, deepWater, 0.72)!;
 
   /// Water nobody has swept yet (the top of the gradient).
   final Color deepWater;

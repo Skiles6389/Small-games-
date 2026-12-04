@@ -732,8 +732,10 @@ void main() {
         final sea = tester.getRect(find.byType(MinefieldBoard));
         expect(panel.top, lessThanOrEqualTo(sea.top), reason: reason);
         expect(panel.bottom, greaterThanOrEqualTo(sea.bottom), reason: reason);
-        expect(panel.left, sea.left, reason: reason);
-        expect(panel.right, sea.right, reason: reason);
+        expect(panel.left, lessThanOrEqualTo(sea.left), reason: reason);
+        expect(panel.right, greaterThanOrEqualTo(sea.right), reason: reason);
+        expect(panel.left, greaterThanOrEqualTo(0), reason: reason);
+        expect(panel.right, lessThanOrEqualTo(phone.width), reason: reason);
         expect(
           panel.bottom,
           lessThanOrEqualTo(tester.getRect(sweepButton).top),

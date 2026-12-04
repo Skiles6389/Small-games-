@@ -36,7 +36,7 @@ jobs:
       # The daily board must come out the same in a browser as on a phone.
       - name: Minefield boards in a browser
         working-directory: apps/minesweeper
-        run: flutter test --platform chrome test/engine_test.dart
+        run: flutter test --platform chrome test/engine_test.dart test/archipelago_test.dart
 
   # The phone builds pull in Google's ads SDK, which the web build leaves
   # out. These two jobs make sure both apps still compile.

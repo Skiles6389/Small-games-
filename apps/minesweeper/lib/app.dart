@@ -2,6 +2,7 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'branding.dart';
+import 'scenery/scenery_backdrop.dart';
 import 'screens/home_screen.dart';
 import 'screens/tutorial.dart';
 
@@ -23,6 +24,9 @@ class MinefieldApp extends StatelessWidget {
       tutorialPages: minefieldTutorialPages,
       clock: clock,
       homeBuilder: (context, clock) => HomeScreen(clock: clock),
+      // In a wide window the game is a column in the middle of a sea with
+      // islands.
+      surroundBuilder: (context) => const IslandSurround(),
     );
   }
 }
