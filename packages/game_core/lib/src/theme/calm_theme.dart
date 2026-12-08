@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'rain_backdrop.dart';
+
 /// The "calm dark mode" palette shared by every game.
 ///
 /// Change a color here and every game picks it up. Widgets read it with
@@ -97,6 +99,21 @@ class CalmColors extends ThemeExtension<CalmColors> {
     error: Color(0xFFF28B9B),
   );
 
+  /// A rainy day seen from indoors: soft blue-grey, with the board and
+  /// the cards a shade darker than the window behind them, so that digits
+  /// stand out at least as well as in [calm].
+  static const rain = CalmColors(
+    background: Color(0xFF26313C),
+    surface: Color(0xFF19212A),
+    surfaceHigh: Color(0xFF34424F),
+    gridLine: Color(0xFF2F3B48),
+    boxLine: Color(0xFF63778C),
+    text: Color(0xFFF1F5F8),
+    textMuted: Color(0xFFA9B6C3),
+    accent: Color(0xFF8CCBF2),
+    error: Color(0xFFF29A93),
+  );
+
   static CalmColors of(BuildContext context) =>
       Theme.of(context).extension<CalmColors>() ?? calm;
 
@@ -159,6 +176,33 @@ class CalmColors extends ThemeExtension<CalmColors> {
   }
 }
 
+/// What a theme draws behind every page, if anything: rain on a window,
+/// say. Pages built with `CalmScaffold` show it; the page's own cards,
+/// boards and buttons are drawn over it.
+///
+/// Every theme carries one of these, most of them empty, so that changing
+/// from a theme with a picture to one without leaves nothing behind.
+@immutable
+class CalmBackdrop extends ThemeExtension<CalmBackdrop> {
+  const CalmBackdrop(this.builder);
+
+  /// Builds the picture, or null for a plain page.
+  final WidgetBuilder? builder;
+
+  static const none = CalmBackdrop(null);
+
+  static CalmBackdrop of(BuildContext context) =>
+      Theme.of(context).extension<CalmBackdrop>() ?? none;
+
+  @override
+  CalmBackdrop copyWith({WidgetBuilder? builder}) =>
+      CalmBackdrop(builder ?? this.builder);
+
+  @override
+  CalmBackdrop lerp(CalmBackdrop? other, double t) =>
+      t < 0.5 ? this : other ?? none;
+}
+
 /// One look a player can pick: a name plus its colors.
 @immutable
 class CalmThemeOption {
@@ -166,12 +210,17 @@ class CalmThemeOption {
     required this.id,
     required this.name,
     required this.colors,
+    this.backdrop,
   });
 
   /// Saved in settings and named by rewards, so it must never change.
   final String id;
   final String name;
   final CalmColors colors;
+
+  /// A picture behind every page (see [CalmBackdrop]). Most themes have
+  /// none.
+  final WidgetBuilder? backdrop;
 }
 
 /// Every look the games offer. All of them are calm and dark.
@@ -180,6 +229,14 @@ class CalmThemeOption {
 /// unlock them); this is only the list.
 class CalmThemes {
   const CalmThemes._();
+
+  /// Rain running down a window, behind the game.
+  static const rain = CalmThemeOption(
+    id: 'rain',
+    name: 'Rainy',
+    colors: CalmColors.rain,
+    backdrop: RainBackdrop.build,
+  );
 
   static const midnight = CalmThemeOption(
     id: 'midnight',
@@ -202,21 +259,36 @@ class CalmThemes {
     colors: CalmColors.ember,
   );
 
-  /// The look everyone starts with.
+  /// The look a game starts with unless it says otherwise.
   static const standard = midnight;
 
+  /// The looks the family shares. A game offers these unless it hands
+  /// `GameServices` a list of its own; the first of a game's list is the
+  /// look its players start with.
   static const all = [midnight, forest, dusk, ember];
+
+  /// The list for a game whose own look is the rainy one: it comes first,
+  /// and the shared ones stay on offer.
+  static const rainy = [rain, midnight, forest, dusk, ember];
 
   /// The theme with [id], or the standard one if the id is unknown.
   static CalmThemeOption byId(String? id) =>
-      all.firstWhere((t) => t.id == id, orElse: () => standard);
+      rainy.firstWhere((t) => t.id == id, orElse: () => standard);
 }
 
 /// Builds the app-wide [ThemeData] from [CalmColors].
 class CalmTheme {
   const CalmTheme._();
 
-  static ThemeData build([CalmColors c = CalmColors.calm]) {
+  /// The [ThemeData] for one of the looks, with its backdrop if it has
+  /// one.
+  static ThemeData of(CalmThemeOption theme) =>
+      build(theme.colors, theme.backdrop);
+
+  static ThemeData build([
+    CalmColors c = CalmColors.calm,
+    WidgetBuilder? backdrop,
+  ]) {
     final scheme = ColorScheme(
       brightness: Brightness.dark,
       primary: c.accent,
@@ -247,7 +319,7 @@ class CalmTheme {
     return base.copyWith(
       scaffoldBackgroundColor: c.background,
       canvasColor: c.background,
-      extensions: [c],
+      extensions: [c, CalmBackdrop(backdrop)],
       textTheme: text.copyWith(
         headlineLarge: text.headlineLarge?.copyWith(
           fontWeight: FontWeight.w300,

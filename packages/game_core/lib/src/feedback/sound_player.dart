@@ -27,7 +27,37 @@ class GameSounds {
   /// A ship's horn: one short blast and one long, low and soft.
   static const horn = '$_folder/horn.wav';
 
+  /// The sound effects: all short and small.
   static const all = [place, error, complete, boom, horn];
+
+  /// Soft rain that plays on and on behind a game (see `AmbienceSound`).
+  ///
+  /// It is half a megabyte, so it is not bundled with every game: it
+  /// lives under `lib/`, and a game that wants it names it in its own
+  /// pubspec.yaml, under `flutter: assets:`, by exactly this name.
+  static const rain = 'packages/game_core/ambience/rain.wav';
+}
+
+bool _audioConfigured = false;
+
+/// Tells the phone how this game's sounds should behave: play over the
+/// player's own music instead of stopping it, and stay quiet when an
+/// iPhone is switched to silent.
+///
+/// Done once, unless [again] asks for it to be done once more.
+Future<void> configureGameAudio({bool again = false}) async {
+  if (_audioConfigured && !again) return;
+  _audioConfigured = true;
+  await AudioPlayer.global.setAudioContext(
+    AudioContext(
+      android: const AudioContextAndroid(
+        contentType: AndroidContentType.sonification,
+        usageType: AndroidUsageType.game,
+        audioFocus: AndroidAudioFocus.none,
+      ),
+      iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
+    ),
+  );
 }
 
 /// Plays short sound effects. Games talk to this interface (through
@@ -72,29 +102,11 @@ class AudioplayersSoundPlayer implements SoundPlayer {
   // Asset keys already include their folder, so no extra prefix is wanted.
   final AudioCache _cache = AudioCache(prefix: '');
   final Map<String, AudioPlayer> _players = {};
-  bool _configured = false;
-
-  Future<void> _configure() async {
-    if (_configured) return;
-    _configured = true;
-    // Sound effects should play over the player's own music instead of
-    // stopping it, and stay quiet when an iPhone is switched to silent.
-    await AudioPlayer.global.setAudioContext(
-      AudioContext(
-        android: const AudioContextAndroid(
-          contentType: AndroidContentType.sonification,
-          usageType: AndroidUsageType.game,
-          audioFocus: AndroidAudioFocus.none,
-        ),
-        iOS: AudioContextIOS(category: AVAudioSessionCategory.ambient),
-      ),
-    );
-  }
 
   @override
   Future<void> play(String asset, {double volume = 1}) async {
     try {
-      await _configure();
+      await configureGameAudio();
       var player = _players[asset];
       if (player == null) {
         player = AudioPlayer()..audioCache = _cache;

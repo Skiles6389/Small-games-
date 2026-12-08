@@ -28,6 +28,7 @@ class SettingsController extends ChangeNotifier {
 
   static const hapticsKey = 'haptics';
   static const soundKey = 'sound';
+  static const ambienceKey = 'ambience';
   static const largerTextKey = 'largerText';
   static const reduceMotionKey = 'reduceMotion';
   static const mistakeLimitKey = 'mistakeLimit';
@@ -73,6 +74,11 @@ class SettingsController extends ChangeNotifier {
   bool get soundEnabled => getBool(soundKey, defaultValue: false);
   Future<void> setSoundEnabled(bool value) => setBool(soundKey, value);
 
+  /// The game's quiet background sound (rain), for games that have one.
+  /// On until the player switches it off.
+  bool get ambienceEnabled => getBool(ambienceKey, defaultValue: true);
+  Future<void> setAmbienceEnabled(bool value) => setBool(ambienceKey, value);
+
   /// Accessibility: makes text (and puzzle digits) bigger.
   bool get largerText => getBool(largerTextKey, defaultValue: false);
   Future<void> setLargerText(bool value) => setBool(largerTextKey, value);
@@ -97,7 +103,13 @@ class SettingsController extends ChangeNotifier {
   bool get tutorialSeen => getBool(tutorialSeenKey, defaultValue: false);
   Future<void> setTutorialSeen(bool value) => setBool(tutorialSeenKey, value);
 
-  /// The id of the color theme the player picked (see `CalmThemes`).
-  String get themeId => getString(themeKey, defaultValue: 'midnight');
+  /// The id of the color theme the player picked (see `CalmThemes`), or
+  /// null if they never picked one. `GameServices.theme` is the theme to
+  /// show: it knows the game's own look and what is unlocked.
+  String? get themeId {
+    final value = _values[themeKey];
+    return value is String ? value : null;
+  }
+
   Future<void> setThemeId(String value) => setString(themeKey, value);
 }

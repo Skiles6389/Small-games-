@@ -8,6 +8,7 @@ import '../theme/calm_theme.dart';
 import '../util/format.dart';
 import 'streak_counter.dart';
 import 'streak_reward_plan.dart';
+import '../widgets/calm_scaffold.dart';
 
 /// A full screen about the daily streak and what it earns: the streak with
 /// a progress bar to the next reward, what the player owns, every
@@ -40,7 +41,7 @@ class StreakRewardsScreen extends StatelessWidget {
       ),
     );
 
-    return Scaffold(
+    return CalmScaffold(
       appBar: AppBar(
         title: const Text('Streak rewards'),
         actions: [

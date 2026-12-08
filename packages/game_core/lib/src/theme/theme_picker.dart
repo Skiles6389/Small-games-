@@ -9,13 +9,16 @@ import 'calm_theme.dart';
 /// Reads and saves the choice through [GameServices] (`settings.themeId`),
 /// and asks the streak rewards which themes are unlocked.
 class ThemePicker extends StatelessWidget {
-  const ThemePicker({super.key, this.themes = CalmThemes.all});
+  const ThemePicker({super.key, this.themes});
 
-  final List<CalmThemeOption> themes;
+  /// The themes on offer. Without a list, the game's own
+  /// (`GameServices.themes`).
+  final List<CalmThemeOption>? themes;
 
   @override
   Widget build(BuildContext context) {
     final services = GameServices.of(context);
+    final themes = this.themes ?? services.themes;
     return ListenableBuilder(
       listenable: Listenable.merge([services.settings, services.rewards]),
       builder: (context, _) {
@@ -24,7 +27,8 @@ class ThemePicker extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < themes.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
+              // Five in a row leave less room between them than four.
+              if (i > 0) SizedBox(width: themes.length > 4 ? 6 : 10),
               Expanded(
                 child: _ThemeTile(
                   key: ValueKey('theme-${themes[i].id}'),

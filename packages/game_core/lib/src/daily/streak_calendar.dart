@@ -5,6 +5,7 @@ import '../theme/calm_theme.dart';
 import '../util/format.dart';
 import 'daily_puzzle.dart';
 import 'streak_tracker.dart';
+import '../widgets/calm_scaffold.dart';
 
 /// One month as a grid of days, Monday first. Finished days are filled in,
 /// days covered by a streak freeze get a snowflake, and today gets a ring.
@@ -208,7 +209,7 @@ class _DailyStreakScreenState extends State<DailyStreakScreen> {
     final streak = GameServices.of(context).streak;
     final today = widget.today;
 
-    return Scaffold(
+    return CalmScaffold(
       appBar: AppBar(title: const Text('Daily streak')),
       body: ListenableBuilder(
         listenable: streak,

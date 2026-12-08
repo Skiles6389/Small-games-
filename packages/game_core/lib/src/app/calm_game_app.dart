@@ -56,7 +56,7 @@ class CalmGameApp extends StatefulWidget {
   State<CalmGameApp> createState() => _CalmGameAppState();
 }
 
-class _CalmGameAppState extends State<CalmGameApp> {
+class _CalmGameAppState extends State<CalmGameApp> with WidgetsBindingObserver {
   GameServices get _services => widget.services;
 
   /// The color theme in use. Only a change of theme rebuilds the app.
@@ -69,10 +69,24 @@ class _CalmGameAppState extends State<CalmGameApp> {
   void initState() {
     super.initState();
     _themeSources.addListener(_onThemeMaybeChanged);
+    // The game's background sound (if it has one) plays while the game is
+    // open and in front, and not in the player's pocket.
+    WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _services.ambience
+      ..setInFront(state == null || state == AppLifecycleState.resumed)
+      ..open();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _services.ambience.setInFront(state == AppLifecycleState.resumed);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _services.ambience.close();
     _themeSources.removeListener(_onThemeMaybeChanged);
     super.dispose();
   }
@@ -84,7 +98,7 @@ class _CalmGameAppState extends State<CalmGameApp> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = CalmTheme.build(_theme.colors);
+    final theme = CalmTheme.of(_theme);
     return GameServicesScope(
       services: _services,
       child: MaterialApp(
@@ -119,7 +133,13 @@ class _CalmGameAppState extends State<CalmGameApp> {
           final intro = widget.introBuilder;
           return _ReducedMotion(
             settings: _services.settings,
-            child: intro == null ? app : intro(app),
+            // A browser plays no sound before the player has touched the
+            // page; the first touch lets a background sound try again.
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) => _services.ambience.nudge(),
+              child: intro == null ? app : intro(app),
+            ),
           );
         },
         home: _FirstScreen(

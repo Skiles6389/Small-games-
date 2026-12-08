@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/calm_theme.dart';
+import 'calm_scaffold.dart';
 
 /// One card of a "How to play" tutorial.
 @immutable
@@ -71,7 +72,7 @@ class _HowToPlayScreenState extends State<HowToPlayScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
-    return Scaffold(
+    return CalmScaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),

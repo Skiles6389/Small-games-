@@ -5,6 +5,7 @@ import '../monetization/purchase_service.dart';
 import '../services/game_services.dart';
 import '../theme/calm_theme.dart';
 import '../theme/theme_picker.dart';
+import '../widgets/calm_scaffold.dart';
 
 /// A small-caps heading between groups of settings.
 class SettingsSection extends StatelessWidget {
@@ -260,7 +261,7 @@ class GameSettingsScreen extends StatelessWidget {
     final settings = services.settings;
     final purchases = services.purchases;
 
-    return Scaffold(
+    return CalmScaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListenableBuilder(
         listenable: Listenable.merge([settings, purchases]),
@@ -308,6 +309,13 @@ class GameSettingsScreen extends StatelessWidget {
                 if (on) services.feedback.play(FeedbackEvent.place);
               },
             ),
+            if (services.ambience.sound case final ambience?)
+              SettingsToggle(
+                title: ambience.title,
+                subtitle: ambience.subtitle,
+                value: settings.ambienceEnabled,
+                onChanged: settings.setAmbienceEnabled,
+              ),
             const SettingsSection('Accessibility'),
             SettingsToggle(
               title: 'Larger text',
