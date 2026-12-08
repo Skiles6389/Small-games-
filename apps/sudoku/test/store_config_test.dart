@@ -501,5 +501,13 @@ void main() {
       expect(listing, contains(privacyPolicyUrl));
       expect(listing, contains(supportUrl));
     });
+
+    test('records the chosen App Store name', () {
+      expect(StoreConfig.publicName, 'Rainfall Sudoku: Calm Daily');
+      expect(StoreConfig.publicName.length, lessThanOrEqualTo(30));
+      expect(StoreConfig.displayName, 'Sudoku');
+      expect(listing, contains('`Rainfall Sudoku: Calm Daily`'));
+      expect(listing, contains('**App Store name (chosen):**'));
+    });
   });
 }

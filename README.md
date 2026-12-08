@@ -873,7 +873,7 @@ Apple and AdMob accounts can do.
 | Ads: Apple's tracking prompt with its explanation, Google's consent form, the list of ad networks (`SKAdNetworkItems`), the AdMob app id read from the config | `apps/sudoku/ios/Runner/Info.plist`, `game_core` |
 | "Remove Ads" as a one-time purchase, with "Restore purchases" | `game_core` (`StorePurchaseService`); product id in `store_config.dart` |
 | Privacy policy, support page and a small landing page | Templates in `apps/sudoku/store/pages/`, written into `apps/sudoku/store/site/`, published by the Pages deploy at <https://skiles6389.github.io/Small-games-/sudoku/privacy/> and <https://skiles6389.github.io/Small-games-/sudoku/support/>. Linked in the game's Settings |
-| The draft store listing: three name options, subtitle, promotional text, description, keywords, category, in-app purchase, age rating answers, App Privacy answers, notes for the reviewer | **`apps/sudoku/store/listing.md`** |
+| The draft store listing: chosen App Store name (`Rainfall Sudoku: Calm Daily`), subtitle, promotional text, description, keywords, category, in-app purchase, age rating answers, App Privacy answers, notes for the reviewer | **`apps/sudoku/store/listing.md`** |
 | Store screenshots, six each at 1320 × 2868 and 1284 × 2778 | Made by `apps/sudoku/tool/store_screenshots/` (its README says how). Not kept in the repository |
 | A workflow that builds, signs and uploads to TestFlight | `.github/workflows/sudoku-testflight.yml` |
 
@@ -891,10 +891,11 @@ TestFlight; the rest is for the App Store itself.
    `com.cngproductions.sudoku`. Nothing needs ticking under Capabilities
    (In-App Purchase is on by itself).
 2. **Create the app in App Store Connect.** <https://appstoreconnect.apple.com>
-   → *Apps* → **+** → *New App*. Platform iOS; name: one of the three in
-   `apps/sudoku/store/listing.md` (if Apple says a name is taken, try the
-   next); primary language English (U.S.); bundle ID: the one from step 1;
-   SKU: `cng-sudoku-ios`; full access.
+   → *Apps* → **+** → *New App*. Platform iOS; name:
+   `Rainfall Sudoku: Calm Daily` (the chosen name in
+   `apps/sudoku/store/listing.md`; if Apple says it is taken, try the next
+   backup listed there); primary language English (U.S.); bundle ID: the
+   one from step 1; SKU: `cng-sudoku-ios`; full access.
 3. **Make an API key for the workflow.** App Store Connect → *Users and
    Access* → *Integrations* → *App Store Connect API* → *Team Keys* → **+**.
    Name: `GitHub`. Access: **Admin** (signing in the cloud needs it).

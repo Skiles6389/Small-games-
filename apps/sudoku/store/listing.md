@@ -30,16 +30,18 @@ changes the seller; change the copyright here and `sellerName` in
 
 ## Name
 
-The name on the App Store (30 letters at most). The game's own look is a
-rainy day, so the name says so. These three were free when checked:
+**App Store name (chosen):** `Rainfall Sudoku: Calm Daily` (27 letters;
+Apple allows 30).
+
+It is already set as `publicName` in `lib/store_config.dart` (the privacy
+and support pages use it). Create the app in App Store Connect with this
+exact name. If Apple says it is taken, use one of the backups below.
+
+**Backups** (also free when checked; pick the next if Connect rejects the
+chosen name):
 
 1. `Rainy Day Sudoku: Calm Daily`
-2. `Rainfall Sudoku: Calm Daily`
-3. `Raindrop Sudoku: Calm Daily`
-
-The first is the recommendation: it is the plainest, it is what people
-would type, and the game's own line under its name is "Numbers for a rainy
-day". The third matches the raindrop on the icon.
+2. `Raindrop Sudoku: Calm Daily`
 
 How they were checked: Apple's public search (the iTunes Search API) on
 December 8, 2026, in the US, UK, German, Japanese and Australian stores,
@@ -48,21 +50,18 @@ looking for any app whose name has "Sudoku" in it together with "Rainy",
 several times over, which is why none of the three leans on "cozy".) That
 is not a guarantee: a name can be reserved by someone who has not released
 an app yet. App Store Connect says so at once when the app is created
-("The app name you entered is already being used"); if it does, take the
-next one.
+("The app name you entered is already being used").
 
 If a name without rain is ever wanted, the three from before the rainy
 look were free on the same day: `Midnight Sudoku: Calm Daily`, `Nightfall
 Sudoku: Calm Daily` and `CnG Sudoku: Calm Daily Puzzle`.
 
-**The name under the icon** stays "Sudoku". The one rainy name short enough
-to try there is "Rainy Sudoku": twelve letters, which is about where an
-iPhone starts cutting names off ("Rainy Sudo…"). It has not been tried on a
-phone. To try it, change `displayName` in `lib/store_config.dart`, run the
-tool named there, and look at the icon in a TestFlight build.
-
-Once a name is chosen, put it in `lib/store_config.dart` as `publicName`
-(the privacy and support pages use it) and run the tool named there.
+**The name under the icon** stays "Sudoku" (`displayName` in
+`lib/store_config.dart`). The one rainy name short enough to try there is
+"Rainy Sudoku": twelve letters, which is about where an iPhone starts
+cutting names off ("Rainy Sudo…"). It has not been tried on a phone. To
+try it, change `displayName`, run the tool named in that file, and look at
+the icon in a TestFlight build.
 
 ## Text
 

@@ -24,9 +24,10 @@ abstract final class StoreConfig {
   /// letters at most), or iOS cuts it off.
   static const displayName = 'Sudoku';
 
-  /// The game's name on the privacy and support pages. Once a name has
-  /// been chosen for the App Store (see store/listing.md), put it here.
-  static const publicName = 'Sudoku';
+  /// The game's name on the privacy and support pages. Same as the App
+  /// Store name in store/listing.md. The name under the icon is
+  /// [displayName], which stays short.
+  static const publicName = 'Rainfall Sudoku: Calm Daily';
 
   // ---- Who is behind it ------------------------------------------------------
 
