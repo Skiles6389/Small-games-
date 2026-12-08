@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns the raw pictures from capture.mjs into the App Store screenshots:
-each one on the game's dark background, a little smaller, with rounded
-corners and a caption above it.
+each one on the game's rainy blue-grey background, a little smaller, with
+rounded corners and a caption above it.
 
     python3 compose.py <folder of raw pictures> <folder for the screenshots> <bold font.ttf> <regular font.ttf>
 
@@ -13,6 +13,7 @@ Inter Regular were used; Roboto, which the game itself uses, is in the
 Flutter SDK under bin/cache/artifacts/material_fonts/.)
 """
 import os
+import random
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
@@ -20,29 +21,44 @@ from PIL import Image, ImageDraw, ImageFont
 # The pictures, in the order they go on the App Store page, with the
 # caption and the smaller line under it.
 SHOTS = [
-    ("1-game", "A calm place to think", "Dark, quiet and easy on the eyes"),
+    ("1-game", "Sudoku for a rainy day", "Soft rain to watch and listen to"),
     ("2-home", "A new puzzle every day", "Keep your daily streak going"),
     ("3-hint", "A hint when you're stuck", "Notes, auto notes and undo, too"),
     ("4-rewards", "Streaks earn rewards", "Free hints, freezes and new themes"),
-    ("5-theme", "Four gentle color themes", "Midnight, Forest, Dusk and Ember"),
+    ("5-theme", "Five gentle color themes", "Rainy, Midnight, Forest, Dusk, Ember"),
     ("6-solved", "Beat your best time", "Four levels, from Easy to Expert"),
 ]
 SIZES = {"6.9": (1320, 2868), "6.5": (1284, 2778)}
 
-TOP = (0x13, 0x20, 0x38)
-BOTTOM = (0x0A, 0x11, 0x1E)
-TITLE = (0xF2, 0xF5, 0xFA)
-SUBTITLE = (0x9F, 0xAE, 0xC6)
-ACCENT = (0x7F, 0xCF, 0xC4)
-FRAME = (0x2A, 0x3B, 0x5C)
+# The colors of the game's rainy theme (see CalmColors.rain in game_core).
+TOP = (0x2E, 0x3B, 0x48)
+BOTTOM = (0x18, 0x20, 0x29)
+TITLE = (0xF1, 0xF5, 0xF8)
+SUBTITLE = (0xA9, 0xB6, 0xC3)
+ACCENT = (0x8C, 0xCB, 0xF2)
+FRAME = (0x46, 0x56, 0x66)
+RAIN = (0xDC, 0xEB, 0xF7)
 
 
 def backdrop(width, height):
+    """A rainy sky: lighter at the top, with fine rain falling a little
+    aslant. The same rain every time."""
     column = Image.new("RGB", (1, height))
     for y in range(height):
         t = y / (height - 1)
         column.putpixel((0, y), tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM)))
-    return column.resize((width, height))
+    sky = column.resize((width, height)).convert("RGBA")
+    rain = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(rain)
+    chance = random.Random(7)
+    unit = width / 1320
+    for _ in range(150):
+        x = chance.uniform(-0.05, 1.1) * width
+        y = chance.uniform(-0.05, 1.0) * height
+        length = chance.uniform(50, 120) * unit
+        color = RAIN + (round(255 * chance.uniform(0.05, 0.13)),)
+        draw.line([(x, y), (x - length * 0.11, y + length)], fill=color, width=max(2, round(4 * unit)))
+    return Image.alpha_composite(sky, rain).convert("RGB")
 
 
 def compose(raw, size, title, subtitle, bold, regular):

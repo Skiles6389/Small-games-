@@ -30,25 +30,36 @@ changes the seller; change the copyright here and `sellerName` in
 
 ## Name
 
-The name on the App Store (30 letters at most). Plain "Sudoku" is taken, and
-so are the obvious calm ones ("Calm Sudoku", "Quiet Sudoku", "Sudoku Calm",
-"Hush Sudoku", "Dusk: Calm Sudoku"). These three were free when checked:
+The name on the App Store (30 letters at most). The game's own look is a
+rainy day, so the name says so. These three were free when checked:
 
-1. `Midnight Sudoku: Calm Daily`
-2. `Nightfall Sudoku: Calm Daily`
-3. `CnG Sudoku: Calm Daily Puzzle`
+1. `Rainy Day Sudoku: Calm Daily`
+2. `Rainfall Sudoku: Calm Daily`
+3. `Raindrop Sudoku: Calm Daily`
 
-The first is the recommendation: "Midnight" is the name of the game's own
-default color theme, so the name describes what the player sees. The third
-carries the studio's name, which makes it all but certain to be free.
+The first is the recommendation: it is the plainest, it is what people
+would type, and the game's own line under its name is "Numbers for a rainy
+day". The third matches the raindrop on the icon.
 
 How they were checked: Apple's public search (the iTunes Search API) on
 December 8, 2026, in the US, UK, German, Japanese and Australian stores,
-looking for any app whose name contains both words. No app is called
-"Midnight Sudoku" or "Nightfall Sudoku" there. That is not a guarantee: a
-name can be reserved by someone who has not released an app yet. App Store
-Connect says so at once when the app is created ("The app name you entered
-is already being used"); if it does, take the next one.
+looking for any app whose name has "Sudoku" in it together with "Rainy",
+"Rain", "Rainfall" or "Raindrop". There is none. ("Cozy Sudoku" is taken
+several times over, which is why none of the three leans on "cozy".) That
+is not a guarantee: a name can be reserved by someone who has not released
+an app yet. App Store Connect says so at once when the app is created
+("The app name you entered is already being used"); if it does, take the
+next one.
+
+If a name without rain is ever wanted, the three from before the rainy
+look were free on the same day: `Midnight Sudoku: Calm Daily`, `Nightfall
+Sudoku: Calm Daily` and `CnG Sudoku: Calm Daily Puzzle`.
+
+**The name under the icon** stays "Sudoku". The one rainy name short enough
+to try there is "Rainy Sudoku": twelve letters, which is about where an
+iPhone starts cutting names off ("Rainy Sudo…"). It has not been tried on a
+phone. To try it, change `displayName` in `lib/store_config.dart`, run the
+tool named there, and look at the icon in a TestFlight build.
 
 Once a name is chosen, put it in `lib/store_config.dart` as `publicName`
 (the privacy and support pages use it) and run the tool named there.
@@ -58,20 +69,20 @@ Once a name is chosen, put it in `lib/store_config.dart` as `publicName`
 **Subtitle** (30 letters at most; shown under the name)
 
 ```
-Dark mode, notes, daily streak
+Soft rain, notes, daily streak
 ```
 
 **Promotional text** (170 letters at most; can be changed at any time
 without review)
 
 ```
-A quiet place for a daily puzzle. Four levels, smart notes, a hint when you're stuck, and a streak that unlocks new color themes. Works offline.
+Sudoku for a rainy day: rain on the window, soft rain to listen to, four levels, smart notes, a hint when you're stuck and a daily streak to keep going. Works offline.
 ```
 
 **Description** (4000 letters at most)
 
 ```
-A calm Sudoku for the end of the day: dark, quiet and easy on the eyes.
+A calm Sudoku for a rainy day. Rain runs down the window behind the puzzle, soft rain plays while you think, and the numbers stay clear and easy on the eyes.
 
 Every puzzle has exactly one solution and can be solved by reasoning. Pick a level, or take the daily puzzle and keep a streak going.
 
@@ -92,8 +103,11 @@ EVERY DAY
 • A calendar of the days you solved
 
 MADE TO BE CALM
-• Dark by design, with four gentle color themes: Midnight, Forest, Dusk and Ember
-• Soft sounds and light vibration, each with its own switch
+• A rainy-day look in soft blue-grey: drops on the glass and fine rain behind the board, never over the numbers
+• Soft rain to listen to, quiet by design, with its own switch. It plays under your own music and stays silent when your iPhone is on silent
+• Four more gentle color themes: Midnight, Forest, Dusk and Ember
+• Reduce Motion stops the rain, in the game or in your iPhone's settings
+• Soft sound effects and light vibration, each with its own switch
 • Larger text for numbers and notes
 • Your puzzle is saved as you play, so you can stop at any time
 • Statistics for every level: games played and won, best and average times
@@ -109,7 +123,7 @@ GOOD TO KNOW
 the name or subtitle are left out, because Apple searches those anyway)
 
 ```
-puzzle,number,logic,brain,classic,relaxing,offline,easy,medium,hard,expert,hints,zen,grid,9x9,quiet
+puzzle,number,logic,brain,classic,relaxing,offline,easy,medium,hard,expert,hints,zen,cozy,sleep,9x9
 ```
 
 **What's New in This Version** (for 1.0.0)
@@ -232,6 +246,8 @@ Ads (Google AdMob): a banner on the game screen, a full-screen ad after every th
 
 In-app purchase: Settings > Ads > Remove ads (non-consumable). "Restore purchases" is directly below it.
 
+Sound: the game plays a quiet rain sound in the background from the start. Settings > Feedback > Rain sound switches it off. It mixes with other audio (it never stops the player's music) and follows the silent switch.
+
 The privacy policy is linked in Settings > About.
 ```
 
@@ -244,8 +260,9 @@ Twelve ready-made pictures, six for each size Apple asks for:
 | 6.9" (iPhone 16 Pro Max and later) | 1320 × 2868 | `sudoku-store-6.9-1.png` … `-6.png` |
 | 6.5" (iPhone 11 Pro Max to 14 Plus) | 1284 × 2778 | `sudoku-store-6.5-1.png` … `-6.png` |
 
-In order: the game, the daily puzzle and streak, hints, streak rewards,
-color themes, and a solved puzzle. They are made by
+In order: the game in its rainy look, the daily puzzle and streak, hints,
+streak rewards, another color theme (Dusk), and a solved puzzle. They are
+made by
 `tool/store_screenshots/` from the web build of the game, with ads removed,
 so no advertising appears in them.
 

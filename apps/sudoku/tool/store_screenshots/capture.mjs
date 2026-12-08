@@ -201,7 +201,8 @@ async function capture(browser, size, { storeShots }) {
   await shot(page, size, '3-hint');
   await page.close();
 
-  // ---- The same game in another color theme (Dusk).
+  // ---- The same game in another color theme (Dusk). (Without a theme
+  // in the saved settings the game is in its own, the rainy one.)
   page = await open(browser, size, { ...seed({ theme: 'dusk' }), 'sudoku.save.current': JSON.stringify(playing), 'sudoku.rewards': JSON.stringify({ hints: 2, themes: ['forest', 'dusk'], badges: [], claimed: [], last: null }) });
   await settle(page);
   await tap(page, '^Continue', 2500);
