@@ -40,8 +40,15 @@ class SharedPreferencesStore implements KeyValueStore {
   static Future<SharedPreferencesStore> create() async =>
       SharedPreferencesStore._(await SharedPreferences.getInstance());
 
+  /// Null for a value that is not text. This store only ever writes
+  /// text, so such a value was put there by something else; it must not
+  /// stop the game from opening (it would never get past its launch
+  /// screen), so it is treated as missing.
   @override
-  String? getString(String key) => _prefs.getString(key);
+  String? getString(String key) {
+    final value = _prefs.get(key);
+    return value is String ? value : null;
+  }
 
   @override
   Future<void> setString(String key, String value) =>

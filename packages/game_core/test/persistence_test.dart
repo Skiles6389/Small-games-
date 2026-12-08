@@ -1,7 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  group('the phone\'s own storage', () {
+    test('a saved value that is not text is treated as missing, and the '
+        'game still opens', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      // What an older build, a backup or a tool might have left behind.
+      SharedPreferences.setMockInitialValues({
+        'purchases.removeAds': true,
+        'settings': 7,
+        'note': 'text',
+      });
+      final store = await SharedPreferencesStore.create();
+      expect(store.getString('purchases.removeAds'), isNull);
+      expect(store.getString('settings'), isNull);
+      expect(store.getJson('settings'), isNull);
+      expect(store.getString('note'), 'text');
+      expect(store.getString('nothing'), isNull);
+
+      // Everything a game reads at startup copes.
+      final services = GameServices(
+        gameId: 'g',
+        store: store,
+        ads: FakeAdService(rewardedDuration: Duration.zero),
+        purchases: FakePurchaseService(store),
+      );
+      await services.initialize();
+      expect(services.purchases.adsRemoved, isFalse);
+      expect(services.settings.tutorialSeen, isFalse);
+
+      // And writing over it works.
+      await store.setString('settings', '{}');
+      expect(store.getString('settings'), '{}');
+    });
+  });
+
   group('StreakTracker', () {
     test('counts consecutive days and resets after a gap', () async {
       final store = MemoryStore();
