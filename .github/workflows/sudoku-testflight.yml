@@ -30,6 +30,10 @@
 name: Sudoku to TestFlight
 
 on:
+  # TEMPORARY, for this pull request only: run on it once, to see the
+  # workflow end cleanly when the secrets are missing. Removed again
+  # before the pull request is ready.
+  pull_request:
   workflow_dispatch:
     inputs:
       build_number:
