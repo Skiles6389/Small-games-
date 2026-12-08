@@ -27,3 +27,5 @@ flutter:
   # Soft sound effects shared by every game. Made by tool/generate_sounds.dart.
   assets:
     - assets/sounds/
+    # The studio's logo, for the opening screen (see StudioIntro).
+    - assets/branding/cng_productions_logo_white.png

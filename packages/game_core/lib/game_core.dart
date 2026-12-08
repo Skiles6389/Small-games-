@@ -5,6 +5,7 @@
 library;
 
 export 'src/app/calm_game_app.dart';
+export 'src/branding/studio_intro.dart';
 export 'src/daily/daily_puzzle.dart';
 export 'src/daily/streak_calendar.dart';
 export 'src/daily/streak_tracker.dart';

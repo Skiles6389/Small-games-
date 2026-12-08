@@ -20,6 +20,7 @@ class CalmGameApp extends StatefulWidget {
     required this.homeBuilder,
     this.clock,
     this.surroundBuilder,
+    this.introBuilder,
   });
 
   /// The widest the app's column gets. On a wider screen it sits in the
@@ -45,6 +46,11 @@ class CalmGameApp extends StatefulWidget {
   /// the whole window (on tablets and desktop browsers the column leaves
   /// room at its sides). Without one, that room is plain background.
   final WidgetBuilder? surroundBuilder;
+
+  /// Wraps the whole app in an opening screen (see `StudioIntro`), which
+  /// shows itself first and then gives way to the app it was handed.
+  /// Without one, the app opens straight away.
+  final Widget Function(Widget app)? introBuilder;
 
   @override
   State<CalmGameApp> createState() => _CalmGameAppState();
@@ -98,20 +104,22 @@ class _CalmGameAppState extends State<CalmGameApp> {
             ),
           );
           final surround = widget.surroundBuilder;
-          return ColoredBox(
+          final app = ColoredBox(
             color: CalmColors.of(context).background,
-            child: _ReducedMotion(
-              settings: _services.settings,
-              child: surround == null
-                  ? column
-                  : Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Builder(builder: surround),
-                        column,
-                      ],
-                    ),
-            ),
+            child: surround == null
+                ? column
+                : Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Builder(builder: surround),
+                      column,
+                    ],
+                  ),
+          );
+          final intro = widget.introBuilder;
+          return _ReducedMotion(
+            settings: _services.settings,
+            child: intro == null ? app : intro(app),
           );
         },
         home: _FirstScreen(
