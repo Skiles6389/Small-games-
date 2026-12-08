@@ -1,0 +1,9 @@
+{
+  "name": "sudoku-store-screenshots",
+  "private": true,
+  "type": "module",
+  "description": "Makes the App Store screenshots for Sudoku from its web build. See README.md.",
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

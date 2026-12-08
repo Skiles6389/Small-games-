@@ -2,6 +2,7 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../game/sudoku_settings.dart';
+import '../store_config.dart';
 import 'tutorial.dart';
 
 /// The shared settings screen, with Sudoku's own switches under
@@ -18,8 +19,27 @@ class SettingsScreen extends StatelessWidget {
           'Thanks! No ads, and hints and the extra life are free.',
       largerTextSubtitle: 'Bigger numbers, notes and text',
       gameplay: _gameplay,
+      about: _about,
     );
   }
+
+  /// Apple requires the privacy policy to be reachable from inside the
+  /// app. Both pages open in the browser.
+  static final _about = GameAbout(
+    links: [
+      AboutLink(
+        title: 'Privacy policy',
+        subtitle: 'What the game and its ads collect',
+        url: Uri.parse(privacyPolicyUrl),
+      ),
+      AboutLink(
+        title: 'Help and support',
+        subtitle: 'Questions, problems and how to reach us',
+        url: Uri.parse(supportUrl),
+      ),
+    ],
+    credit: 'Made by ${StoreConfig.studioName}',
+  );
 
   List<Widget> _gameplay(BuildContext context) {
     final settings = GameServices.of(context).settings;

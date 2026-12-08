@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="../favicon.png">
+  <title>Sudoku by CnG Productions</title>
+  <meta name="description" content="Sudoku: a calm, dark-mode Sudoku with a daily puzzle. By CnG Productions.">
+  <style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: #0d1626;
+  color: #e3e9f4;
+  font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+main { max-width: 720px; margin: 0 auto; padding: 40px 22px 72px; }
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+.mark { display: grid; grid-template-columns: repeat(3, 12px); gap: 3px; flex: none; }
+.mark i { width: 12px; height: 12px; border-radius: 3px; background: #1c2b45; }
+.mark i.lit { background: #7fcfc4; }
+header .name { font-weight: 600; letter-spacing: 0.02em; }
+header .by { color: #93a1ba; font-size: 14px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; font-weight: 650; }
+h2 { font-size: 20px; margin: 38px 0 8px; font-weight: 620; color: #f2f5fa; }
+h3 { font-size: 17px; margin: 24px 0 4px; font-weight: 620; }
+p, li { color: #cfd7e6; }
+ul { padding-left: 22px; }
+li { margin: 6px 0; }
+a { color: #7fcfc4; }
+.updated { color: #93a1ba; font-size: 15px; margin: 0 0 22px; }
+.card {
+  background: #142034;
+  border: 1px solid #22324f;
+  border-radius: 14px;
+  padding: 6px 20px;
+  margin: 22px 0;
+}
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid #22324f; color: #cfd7e6; }
+th { color: #93a1ba; font-weight: 600; }
+footer { margin-top: 48px; padding-top: 22px; border-top: 1px solid #22324f; color: #93a1ba; font-size: 14px; display: flex; align-items: center; gap: 20px; }
+footer a { color: #93a1ba; }
+footer .studio { flex: none; width: 94px; height: auto; opacity: 0.92; }
+@media (max-width: 460px) { footer { flex-direction: column; align-items: flex-start; gap: 14px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="lit"></i><i></i><i></i><i></i><i></i></div>
+      <div>
+        <div class="name">Sudoku</div>
+        <div class="by">by CnG Productions</div>
+      </div>
+    </header>
+    <h1>Sudoku</h1>
+    <p>A calm, dark-mode Sudoku for iPhone: four levels, a daily puzzle with a streak to keep going, notes, hints and gentle color themes. It works offline.</p>
+    <ul>
+      <li><a href="support/">Help and support</a></li>
+      <li><a href="privacy/">Privacy policy</a></li>
+    </ul>
+    <footer>
+      <img class="studio" src="cng-productions-logo.svg" alt="CnG Productions" width="118" height="100">
+      <div>
+        Sudoku is made by CnG Productions and published by Chris Skiles.<br>
+        <a href="privacy/">Privacy policy</a> · <a href="support/">Help and support</a> · <a href="mailto:support@cngproductions.example">support@cngproductions.example</a>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>

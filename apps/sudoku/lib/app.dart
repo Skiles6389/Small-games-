@@ -7,12 +7,21 @@ import 'screens/tutorial.dart';
 /// Sudoku inside the shared app shell (theme, larger text, first-run
 /// tutorial).
 class SudokuApp extends StatelessWidget {
-  const SudokuApp({super.key, required this.services, this.clock});
+  const SudokuApp({
+    super.key,
+    required this.services,
+    this.clock,
+    this.introBuilder,
+  });
 
   final GameServices services;
 
   /// Overrides "now" (used by tests to pin the daily puzzle's date).
   final DateTime Function()? clock;
+
+  /// The opening screen with the studio's logo (see `StudioIntro`). The
+  /// real app has one (lib/main.dart); tests mostly do without.
+  final Widget Function(Widget app)? introBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +30,7 @@ class SudokuApp extends StatelessWidget {
       title: 'Sudoku',
       tutorialPages: sudokuTutorialPages,
       clock: clock,
+      introBuilder: introBuilder,
       homeBuilder: (context, clock) => HomeScreen(clock: clock),
     );
   }

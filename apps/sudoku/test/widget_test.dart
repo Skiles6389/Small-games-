@@ -907,6 +907,9 @@ void main() {
     await tester.pump();
     expect(settings.soundEnabled, isTrue);
     expect(sounds.played, [GameSounds.place], reason: 'a sample plays');
+    // (It is the tile just above, scrolled out of view by now.)
+    await tester.ensureVisible(find.text('Vibration', skipOffstage: false));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Vibration'));
     await tester.pump();
     expect(settings.hapticsEnabled, isFalse);

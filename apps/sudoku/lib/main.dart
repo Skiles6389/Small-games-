@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/services.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ad_config.dart';
 import 'app.dart';
 import 'engine/sudoku_generator.dart';
+import 'store_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +20,22 @@ Future<void> main() async {
     // the plain shared name. Keep reading them from there.
     ownSettings: false,
     adConfig: sudokuAdConfig,
+    // iPhones sell "Remove Ads" through the App Store. (Until the product
+    // exists there, the button says it is not available yet.)
+    removeAdsProductId: StoreConfig.removeAdsProductId,
   );
-  runApp(SudokuApp(services: services));
+  // The studio's logo, decoded now so that the first frame can draw it:
+  // the phone's own launch screen shows the same logo in the same place.
+  ui.Image? logo;
+  try {
+    logo = await StudioLogo.load();
+  } on Object {
+    // (The opening screen reads it itself, a frame or two later.)
+  }
+  runApp(
+    SudokuApp(
+      services: services,
+      introBuilder: (app) => StudioIntro(logo: logo, child: app),
+    ),
+  );
 }
