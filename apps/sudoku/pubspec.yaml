@@ -1,5 +1,5 @@
 name: sudoku
-description: Calm, dark-mode Sudoku. The first game in the Small Games family.
+description: Calm Sudoku for a rainy day. The first game in the Small Games family.
 publish_to: 'none'
 version: 1.0.0+1
 resolution: workspace

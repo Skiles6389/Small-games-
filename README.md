@@ -58,13 +58,15 @@ Small-games-/
 ├── pubspec.yaml              ← lists every package in the repo (a "pub workspace")
 ├── packages/
 │   └── game_core/            ← shared code every game can use
-│       ├── lib/src/theme/          the four calm color themes + theme picker
+│       ├── lib/src/theme/          the color themes (four shared ones and the rainy
+│       │                           one, with its rain) + theme picker
 │       ├── lib/src/settings/       settings, saved automatically
 │       ├── lib/src/storage/        saving data + auto-save slots
 │       ├── lib/src/stats/          games played / won, best times
 │       ├── lib/src/daily/          daily puzzle seeds, streak + calendar screen
 │       ├── lib/src/rewards/        streak milestones, rewards screen, streak counter
-│       ├── lib/src/feedback/       light vibration + soft sound effects
+│       ├── lib/src/feedback/       light vibration, soft sound effects, and the quiet
+│       │                           sound behind a game (rain)
 │       ├── lib/src/app/            the app shell: theme, text size, first-run tutorial
 │       ├── lib/src/screens/        home, settings, statistics and "you won" screens
 │       ├── lib/src/widgets/        confetti, results card, tutorial cards, text size,
@@ -75,6 +77,7 @@ Small-games-/
 │       ├── lib/src/random/         random numbers that match on every device
 │       ├── lib/src/services/       bundles all of the above for an app
 │       ├── assets/sounds/          the five sound effects (tiny WAV files)
+│       ├── lib/ambience/           the rain sound (only games that ask for it carry it)
 │       ├── assets/branding/        the CnG Productions logo (SVG and PNG)
 │       ├── tool/                   scripts that generate the sounds and the logo
 │       └── test/
@@ -336,6 +339,54 @@ test that the islands come out the same):
 - **Larger text.** Settings → Larger text makes the numbers, notes and all
   other text bigger.
 
+## Sudoku: the rainy look
+
+Sudoku is a game for a rainy day. A new player gets the **Rainy** theme:
+
+- **A soft blue-grey look.** The board and the cards are a shade darker
+  than the page, and the numbers are near white on them. Everything drawn
+  on the board (the puzzle's numbers, your own, notes, wrong numbers, the
+  lines) has at least the contrast it has in Midnight; a test compares the
+  two themes, also on highlighted cells.
+- **Rain behind the game.** Every screen is a window: far-off lights out of
+  focus, drops that gather on the glass and run down it, and fine rain
+  falling. It is drawn *behind* the screen and never over it. The board is
+  one solid panel on top of it, and in this theme each key of the number
+  pad is a tile of its own, so nothing moves behind a number.
+- **Easy on the phone.** The window is drawn once and kept; only the rain
+  is redrawn, about thirty times a second. It rests while another screen
+  covers it and while the game is in the background.
+- **Reduce motion** stops it: the drops sit on the glass and no rain
+  falls. Either the phone's own setting or *Settings → Reduce motion* in
+  the game does it.
+- **Soft rain to listen to.** *Settings → Rain sound*, on from the start
+  and quiet. It plays under your own music and never stops it, is silent
+  when an iPhone is switched to silent, stops when the game is put away,
+  and makes way for video ads. (In a browser it starts with the first tap:
+  browsers play nothing before that.)
+- **The other themes are still there.** Midnight is free to pick in
+  *Settings → Color theme*; Forest, Dusk and Ember are streak rewards, as
+  before. A player who picked a theme keeps it. Those four are plain: no
+  rain behind them. The rain sound is its own switch and plays in any
+  theme.
+
+Where it is: the colors are `CalmColors.rain` in
+`packages/game_core/lib/src/theme/calm_theme.dart`, the rain is
+`rain_backdrop.dart` beside it, the sound is `AmbienceSound.rain` in
+`packages/game_core/lib/src/feedback/ambience.dart`. Sudoku asks for them
+in `apps/sudoku/lib/app.dart` (`sudokuThemes`, `sudokuAmbience`). Minefield
+does not, and is unchanged.
+
+The rain sound is not a recording. It is made by the same script as the
+sound effects (see "Changing the sounds"), so there is nothing to license;
+`packages/game_core/lib/ambience/README.md` says so next to the file. **It
+has been measured but not listened to by a person:** it was made on a
+machine with no loudspeaker. Its loudness, its balance of low and high, and
+the join where it repeats are checked by tests. Whether it sounds like
+rain you want to hear is for the first person with a phone in hand to say.
+If it does not, the numbers in the script are there to change, and the
+switch is in Settings.
+
 ## Daily streak and rewards
 
 Solving the daily puzzle day after day builds a **streak**, shown big on the
@@ -387,10 +438,11 @@ recolor a theme, edit `CalmColors` and `CalmThemes` in
 
 ### Changing the sounds
 
-The five sounds (a tick, a mistake, a win chime, a far-off boom and a
-ship's horn) are made by a small script from plain tones and filtered
-noise (no recordings, so nothing to license). To retune them, edit the numbers in
-`packages/game_core/tool/generate_sounds.dart` and run:
+The five sound effects (a tick, a mistake, a win chime, a far-off boom and
+a ship's horn) and Sudoku's rain are made by a small script from plain
+tones and filtered noise (no recordings, so nothing to license). To retune
+them, edit the numbers in `packages/game_core/tool/generate_sounds.dart`
+and run:
 
 ```bash
 cd packages/game_core
@@ -815,7 +867,7 @@ Apple and AdMob accounts can do.
 | --- | --- |
 | Who publishes the game: the name under the icon, the studio (CnG Productions), the legal seller (Chris Skiles), the contact address, the bundle id, the "Remove Ads" product id, the AdMob app ids, where the pages are | **`apps/sudoku/lib/store_config.dart`**, the one file to edit. After a change, run `dart run tool/apply_store_config.dart` in `apps/sudoku`; a test fails if that was forgotten |
 | Bundle id `com.cngproductions.sudoku`, version 1.0.0, build 1 | `store_config.dart` and `apps/sudoku/pubspec.yaml` (`version: 1.0.0+1`) |
-| App icon: the game's own logo, in every size iOS asks for, with no transparency | `apps/sudoku/ios/Runner/Assets.xcassets/AppIcon.appiconset/`, made by `tool/make_icons.py` |
+| App icon: the game's own mark (a small board with a raindrop on its lit tile) on a rainy sky, in every size iOS asks for, with no transparency | `apps/sudoku/ios/Runner/Assets.xcassets/AppIcon.appiconset/`, made by `tool/make_icons.py` |
 | Launch screen: the CnG Productions logo on black, then the same logo for a moment in the app before the home screen | `LaunchScreen.storyboard`, `StudioIntro` in `game_core` |
 | The CnG Productions logo itself | `packages/game_core/assets/branding/` (its README says how it was made) |
 | Ads: Apple's tracking prompt with its explanation, Google's consent form, the list of ad networks (`SKAdNetworkItems`), the AdMob app id read from the config | `apps/sudoku/ios/Runner/Info.plist`, `game_core` |
@@ -990,7 +1042,9 @@ These ready-made pieces can be dropped into the new game too:
 | The streak on the home screen | `StreakCounter(today: ..., onTap: ...)`, opening `StreakRewardsScreen(today: ...)` |
 | A "Reward unlocked!" moment | `ResultsCard(footer: RewardUnlockedBanner(rewards: ...))` |
 | Free hints before ads | `services.earnHint(context)` instead of `earnReward` |
-| Color themes | `CalmTheme.build(services.theme.colors)` and `ThemePicker()` in settings |
+| Color themes | `ThemePicker()` in settings (the shared settings screen has it). `GameServices.create(themes: ...)` gives a game its own list, its own look first |
+| A picture behind every screen | A theme with a `backdrop` (see `CalmThemes.rain`), and `CalmScaffold` instead of `Scaffold` for the game's own screens |
+| A quiet background sound | `GameServices.create(ambienceSound: AmbienceSound.rain)`, and the sound's file named in the game's `pubspec.yaml` |
 | A first-run tutorial | Give `CalmGameApp` the `TutorialPage`s; `openHowToPlay(context, pages)` shows them again from Settings |
 | Larger text | Built into `CalmGameApp`. A board that draws its own text can ask `CalmTextScale.isLarger(context)` |
 | A mistake limit setting | `settings.mistakeLimit` (3 unless the player changes it; 0 means off) |
