@@ -1,5 +1,7 @@
 import 'package:game_core/game_core.dart';
 
+import 'store_config.dart';
+
 // ============================================================================
 //  ADVERTISING IDS: THE ONE FILE TO FILL IN BEFORE RELEASE
 // ============================================================================
@@ -12,15 +14,17 @@ import 'package:game_core/game_core.dart';
 //  for each, and paste the ids AdMob gives you over the test ids below.
 //  The README ("Ads: what to do before release") walks through it.
 //
-//  The two APP ids (the ones with a `~`) must also be pasted into the
-//  platform files, because Android and iOS read them before the game starts:
+//  The two APP ids (the ones with a `~`) are in lib/store_config.dart,
+//  because Android and iOS read them before the game starts:
 //
-//    Android: android/app/src/main/AndroidManifest.xml
-//             (com.google.android.gms.ads.APPLICATION_ID)
-//    iOS:     ios/Runner/Info.plist  (GADApplicationIdentifier)
+//    Paste them into lib/store_config.dart, then run
+//    `dart run tool/apply_store_config.dart`. It writes them where the
+//    phones look: ios/Flutter/Store.xcconfig (which Info.plist reads) and
+//    android/app/src/main/AndroidManifest.xml.
 //
-//  A test (test/ad_config_test.dart) fails if those files and this one ever
-//  disagree, so a half-finished change can not slip through.
+//  Tests (test/ad_config_test.dart, test/store_config_test.dart) fail if
+//  those files and this one ever disagree, so a half-finished change can
+//  not slip through.
 //
 //  Good to know:
 //  * Debug builds always show test ads, whatever is written here, so you
@@ -31,13 +35,13 @@ import 'package:game_core/game_core.dart';
 
 const sudokuAdConfig = AdConfig(
   android: AdUnitIds(
-    appId: 'ca-app-pub-3940256099942544~3347511713', // TEST id: replace
+    appId: StoreConfig.admobAppIdAndroid,
     banner: 'ca-app-pub-3940256099942544/9214589741', // TEST id: replace
     interstitial: 'ca-app-pub-3940256099942544/1033173712', // TEST id: replace
     rewarded: 'ca-app-pub-3940256099942544/5224354917', // TEST id: replace
   ),
   ios: AdUnitIds(
-    appId: 'ca-app-pub-3940256099942544~1458002511', // TEST id: replace
+    appId: StoreConfig.admobAppIdIos,
     banner: 'ca-app-pub-3940256099942544/2435281174', // TEST id: replace
     interstitial: 'ca-app-pub-3940256099942544/4411468910', // TEST id: replace
     rewarded: 'ca-app-pub-3940256099942544/1712485313', // TEST id: replace

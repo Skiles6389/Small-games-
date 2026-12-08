@@ -68,6 +68,9 @@ class _PadKey extends StatelessWidget {
     final colors = CalmColors.of(context);
     final done = remaining <= 0;
     final digitSize = (notesMode ? 24.0 : 32.0) * (larger ? 1.15 : 1);
+    // In a theme with a picture behind the page (rain), each key is a
+    // tile of its own, so that nothing moves behind a number.
+    final tiled = CalmBackdrop.of(context).builder != null;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Semantics(
@@ -80,7 +83,7 @@ class _PadKey extends StatelessWidget {
           duration: const Duration(milliseconds: 250),
           opacity: done ? 0.25 : 1,
           child: Material(
-            color: Colors.transparent,
+            color: tiled ? colors.surface : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               key: ValueKey('pad-$digit'),

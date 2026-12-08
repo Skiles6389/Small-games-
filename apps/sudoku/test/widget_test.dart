@@ -10,6 +10,8 @@ import 'package:sudoku/game/sudoku_settings.dart';
 import 'package:sudoku/screens/win_screen.dart';
 import 'package:sudoku/widgets/sudoku_board.dart';
 
+import 'sudoku_services.dart';
+
 void usePhoneScreen(WidgetTester tester, {Size size = const Size(390, 844)}) {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -18,7 +20,7 @@ void usePhoneScreen(WidgetTester tester, {Size size = const Size(390, 844)}) {
 
 /// Services for a player who has already seen the first-run tutorial.
 Future<GameServices> returningPlayer({KeyValueStore? store}) async {
-  final services = GameServices.inMemory(gameId: 'sudoku', store: store);
+  final services = sudokuServices(store: store);
   await services.settings.setTutorialSeen(true);
   return services;
 }
@@ -122,7 +124,8 @@ Future<SudokuGame> openSeededGame(
 }
 
 void main() {
-  const colors = CalmColors.calm;
+  // The game's own look (the first of its themes).
+  const colors = CalmColors.rain;
 
   testWidgets('home screen shows daily puzzle and new game', (tester) async {
     usePhoneScreen(tester);
@@ -142,7 +145,7 @@ void main() {
     ) async {
       usePhoneScreen(tester);
       final store = MemoryStore();
-      final services = GameServices.inMemory(gameId: 'sudoku', store: store);
+      final services = sudokuServices(store: store);
       await tester.pumpWidget(
         SudokuApp(services: services, clock: () => today),
       );
@@ -174,7 +177,7 @@ void main() {
       await closeApp(tester);
       await tester.pumpWidget(
         SudokuApp(
-          services: GameServices.inMemory(gameId: 'sudoku', store: store),
+          services: sudokuServices(store: store),
           clock: () => today,
         ),
       );
@@ -184,7 +187,7 @@ void main() {
 
     testWidgets('skip works, and Settings can open it again', (tester) async {
       usePhoneScreen(tester);
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await tester.pumpWidget(
         SudokuApp(services: services, clock: () => today),
       );
@@ -789,7 +792,7 @@ void main() {
 
     testWidgets('win screen shows the result', (tester) async {
       usePhoneScreen(tester);
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await tester.pumpWidget(
         GameServicesScope(
           services: services,
@@ -907,6 +910,9 @@ void main() {
     await tester.pump();
     expect(settings.soundEnabled, isTrue);
     expect(sounds.played, [GameSounds.place], reason: 'a sample plays');
+    // (It is the tile just above, scrolled out of view by now.)
+    await tester.ensureVisible(find.text('Vibration', skipOffstage: false));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Vibration'));
     await tester.pump();
     expect(settings.hapticsEnabled, isFalse);
@@ -958,7 +964,7 @@ void main() {
           '${size.height.toInt()} with larger text', (tester) async {
         // Layout overflows fail the test, so walking through is enough.
         usePhoneScreen(tester, size: size);
-        final services = GameServices.inMemory(gameId: 'sudoku');
+        final services = sudokuServices();
         await services.settings.setLargerText(true);
         await services.settings.setMistakeLimit(3);
         await services.streak.recordCompletion(DateTime(2026, 11, 23));

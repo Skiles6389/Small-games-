@@ -1,7 +1,7 @@
 name: sudoku
-description: Calm, dark-mode Sudoku. The first game in the Small Games family.
+description: Calm Sudoku for a rainy day. The first game in the Small Games family.
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 resolution: workspace
 
 environment:
@@ -21,3 +21,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The rain that plays behind the game. It lives in game_core (see
+    # GameSounds.rain there), which leaves it to each game to take it.
+    - packages/game_core/ambience/rain.wav

@@ -8,6 +8,8 @@ import 'package:sudoku/game/sudoku_game.dart';
 import 'package:sudoku/game/sudoku_settings.dart';
 import 'package:sudoku/widgets/number_pad.dart';
 
+import 'sudoku_services.dart';
+
 SudokuGame newGame() =>
     SudokuGame(SudokuGenerator.generate(Difficulty.easy, seed: 99));
 
@@ -358,7 +360,7 @@ void main() {
     }
 
     test('gives light feedback for moves, mistakes and the win', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -401,7 +403,7 @@ void main() {
     });
 
     test('sounds follow the sound setting', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setSoundEnabled(true);
       await services.settings.setHapticsEnabled(false);
       final c = await GameController.newGame(
@@ -425,7 +427,7 @@ void main() {
     });
 
     test('hidden mistakes get no error feedback', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       // Mistakes can only be hidden with the mistake limit off.
       await services.settings.setMistakeLimit(0);
       await services.settings.setShowMistakes(false);
@@ -455,7 +457,7 @@ void main() {
     test(
       'number pad counts what is left without giving answers away',
       () async {
-        final services = GameServices.inMemory(gameId: 'sudoku');
+        final services = sudokuServices();
         await services.settings.setMistakeLimit(0);
         final c = await GameController.newGame(
           services,
@@ -488,7 +490,7 @@ void main() {
     );
 
     test('notes mode never overwrites a placed digit', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -506,7 +508,7 @@ void main() {
     });
 
     test('auto-fill notes is free and can be undone', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -529,7 +531,7 @@ void main() {
     });
 
     test('mistake limit: game over, extra life, then restart', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setMistakeLimit(3);
       await services.settings.setShowMistakes(false);
       final c = await GameController.newGame(
@@ -604,7 +606,7 @@ void main() {
     });
 
     test('a later win reports the best time it had to beat', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final first = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -631,7 +633,7 @@ void main() {
     });
 
     test('new game records stats, auto-saves and resumes', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.medium,
@@ -654,7 +656,7 @@ void main() {
     });
 
     test('notes mode adds pencil marks instead of digits', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -676,7 +678,7 @@ void main() {
     });
 
     test('winning records the result and clears the save', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -698,7 +700,7 @@ void main() {
     });
 
     test('daily puzzle resumes the same day and builds a streak', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final day1 = DateTime(2026, 11, 24, 9);
 
       final first = await GameController.daily(services, day1);

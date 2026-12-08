@@ -13,8 +13,10 @@ dependencies:
   flutter:
     sdk: flutter
   google_mobile_ads: ^9.2.0
+  in_app_purchase: ^3.3.1
   material_ui: ^1.1.0
   shared_preferences: ^2.3.0
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -25,3 +27,5 @@ flutter:
   # Soft sound effects shared by every game. Made by tool/generate_sounds.dart.
   assets:
     - assets/sounds/
+    # The studio's logo, for the opening screen (see StudioIntro).
+    - assets/branding/cng_productions_logo_white.png

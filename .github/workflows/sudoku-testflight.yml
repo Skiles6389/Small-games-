@@ -1,0 +1,253 @@
+# Builds the Sudoku iPhone app, signs it and uploads it to TestFlight.
+#
+# It only ever runs when someone starts it by hand:
+#   GitHub → Actions → "Sudoku to TestFlight" → Run workflow.
+#
+# It needs three repository secrets (Settings → Secrets and variables →
+# Actions → New repository secret), all from ONE App Store Connect API key
+# (App Store Connect → Users and Access → Integrations → App Store Connect
+# API → Team Keys → +, with the role "Admin"):
+#
+#   ASC_KEY_ID      the Key ID shown next to the key (10 letters/digits)
+#   ASC_ISSUER_ID   the Issuer ID shown above the list of keys
+#   ASC_KEY_P8      the whole text of the downloaded AuthKey_XXXX.p8 file,
+#                   including the BEGIN and END lines
+#
+# Without all three it stops straight away, in a few seconds and without
+# an error, and says which are missing.
+#
+# How the signing works (there is no certificate to create or store):
+# the app is built unsigned, and Xcode signs it at export time with a
+# distribution certificate that Apple keeps for the team ("cloud
+# signing"). The API key lets Xcode ask for that; this is why the key
+# needs the Admin role. Signing while building instead would make a new
+# development certificate on every run, until Apple's limit is reached.
+#
+# Before the first run, in the Apple Developer account and App Store
+# Connect (see the README, "Sudoku: getting it into the App Store"):
+# the bundle id must be registered, and the app must exist in App Store
+# Connect.
+name: Sudoku to TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: >-
+          Build number. Leave empty to use this run's number. Each upload
+          of the same version needs a higher one than the last.
+        required: false
+        default: ""
+      upload:
+        description: >-
+          Upload to TestFlight. Untick to rehearse: build and sign, but
+          upload nothing.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One at a time: two uploads with the same build number would clash.
+concurrency:
+  group: sudoku-testflight
+  cancel-in-progress: false
+
+env:
+  APP_DIR: apps/sudoku
+
+jobs:
+  secrets:
+    name: Check the secrets
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        name: Are the three App Store Connect secrets set?
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8"
+          if [ -z "$missing" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "All three secrets are set."
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Nothing was built::Missing repository secret(s):$missing"
+          {
+            echo "### Nothing was built"
+            echo
+            echo "This workflow needs three repository secrets, and these are not set:"
+            echo
+            for name in $missing; do echo "- \`$name\`"; done
+            echo
+            echo "Add them under **Settings → Secrets and variables → Actions → New repository secret**, then run the workflow again."
+            echo
+            echo "| Secret | What to paste |"
+            echo "| --- | --- |"
+            echo "| \`ASC_KEY_ID\` | The Key ID of an App Store Connect API key with the Admin role |"
+            echo "| \`ASC_ISSUER_ID\` | The Issuer ID shown above the list of keys |"
+            echo "| \`ASC_KEY_P8\` | The whole text of the key's \`.p8\` file |"
+            echo
+            echo "The README has the steps: *Sudoku: getting it into the App Store*."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  testflight:
+    name: Build, sign and upload
+    needs: secrets
+    if: needs.secrets.outputs.ready == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the app's id and version
+        id: app
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
+          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          build="${{ inputs.build_number }}"
+          [ -n "$build" ] || build="${{ github.run_number }}"
+          case "$build" in
+            ''|*[!0-9]*) echo "::error::The build number must be a whole number, not '$build'"; exit 1 ;;
+          esac
+          [ -n "$bundle_id" ] && [ -n "$version" ] || { echo "::error::Could not read the bundle id or version"; exit 1; }
+          echo "bundle_id=$bundle_id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Sudoku $version ($build), $bundle_id"
+          # Things that are fine for a TestFlight build, but not for the
+          # App Store.
+          if grep -q "ca-app-pub-3940256099942544" lib/store_config.dart lib/ad_config.dart; then
+            echo "::warning title=Test ads::The AdMob ids are still Google's test ids. This build shows test ads and earns nothing. Put the real ids in before sending the app for review."
+          fi
+          if grep -q "contactEmail = '.*\.example'" lib/store_config.dart; then
+            echo "::warning title=Placeholder email::The contact address on the privacy and support pages is still the placeholder. Put a real one in before sending the app for review."
+          fi
+
+      - name: Put the API key where Xcode can read it
+        id: key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          key="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          # (If the file was pasted as base64 instead of as text, undo that.)
+          if ! grep -q "BEGIN PRIVATE KEY" "$key"; then
+            printf '%s' "$ASC_KEY_P8" | tr -d ' \n\r' | base64 --decode > "$key" 2>/dev/null || true
+          fi
+          if ! openssl pkey -in "$key" -noout 2>/dev/null; then
+            echo "::error::ASC_KEY_P8 is not a private key. Paste the whole text of the .p8 file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----."
+            exit 1
+          fi
+          echo "path=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Check the key with Apple and find the team
+        id: team
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          ASC_KEY_PATH: ${{ steps.key.outputs.path }}
+          # Optional: a repository VARIABLE named APPLE_TEAM_ID overrides
+          # the lookup (the Team ID from developer.apple.com → Membership).
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          # Asks App Store Connect who owns the bundle id. That also proves
+          # the key works and the bundle id is registered, before the long
+          # build.
+          found=$(python3 tool/testflight/asc_team_id.py "${{ steps.app.outputs.bundle_id }}")
+          team="${APPLE_TEAM_ID:-$found}"
+          case "$team" in
+            [A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]) ;;
+            *) echo "::error::'$team' does not look like an Apple Team ID (ten capital letters and digits)"; exit 1 ;;
+          esac
+          echo "id=$team" >> "$GITHUB_OUTPUT"
+          echo "Team $team"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - run: flutter pub get
+      - run: xcodebuild -version
+
+      - name: Build the app (unsigned)
+        working-directory: ${{ env.APP_DIR }}
+        run: >
+          flutter build ipa --release --no-codesign
+          --build-number "${{ steps.app.outputs.build }}"
+
+      - name: Check what was built
+        working-directory: ${{ env.APP_DIR }}
+        run: >
+          tool/testflight/check_archive.sh
+          build/ios/archive/Runner.xcarchive
+          "${{ steps.app.outputs.bundle_id }}"
+          "${{ steps.app.outputs.version }}"
+          "${{ steps.app.outputs.build }}"
+
+      - name: Sign, and upload to TestFlight (unless this is a rehearsal)
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>${{ inputs.upload && 'upload' || 'export' }}</string>
+            <key>teamID</key>
+            <string>${{ steps.team.outputs.id }}</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive \
+            -archivePath build/ios/archive/Runner.xcarchive \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${{ steps.key.outputs.path }}" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Say what happened
+        run: |
+          {
+            if [ "${{ inputs.upload }}" = "true" ]; then
+              echo "### Uploaded to TestFlight"
+              echo
+              echo "Sudoku **${{ steps.app.outputs.version }} (${{ steps.app.outputs.build }})** was sent to App Store Connect."
+              echo
+              echo "Apple now processes it, which takes from a few minutes to half an hour. It then appears in App Store Connect → the app → **TestFlight**, and Apple sends an email."
+            else
+              echo "### Rehearsal finished"
+              echo
+              echo "Sudoku **${{ steps.app.outputs.version }} (${{ steps.app.outputs.build }})** was built and signed. Nothing was uploaded."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the API key from the runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export"

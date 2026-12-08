@@ -13,8 +13,13 @@ Nonograms, 2048, word puzzles and solitaire can follow the same way.
 The games run offline. There are no accounts, no paid services and no
 secrets. On phones the games show ads from Google AdMob (for now only
 Google's harmless **test ads**, which earn nothing). The web playtest shows
-labeled placeholders instead. Purchases are still a fake version behind a
-clean interface, so the real one can be plugged in later.
+labeled placeholders instead.
+
+**Sudoku is set up for the iPhone App Store**: its own bundle id, icon and
+launch screen, a real one-time "Remove Ads" purchase, a privacy policy and
+support page, a draft store listing with screenshots, and a workflow that
+sends a build to TestFlight. What is left for the account holder to do is
+listed under [Sudoku: getting it into the App Store](#sudoku-getting-it-into-the-app-store).
 
 ---
 
@@ -53,33 +58,47 @@ Small-games-/
 ├── pubspec.yaml              ← lists every package in the repo (a "pub workspace")
 ├── packages/
 │   └── game_core/            ← shared code every game can use
-│       ├── lib/src/theme/          the four calm color themes + theme picker
+│       ├── lib/src/theme/          the color themes (four shared ones and the rainy
+│       │                           one, with its rain) + theme picker
 │       ├── lib/src/settings/       settings, saved automatically
 │       ├── lib/src/storage/        saving data + auto-save slots
 │       ├── lib/src/stats/          games played / won, best times
 │       ├── lib/src/daily/          daily puzzle seeds, streak + calendar screen
 │       ├── lib/src/rewards/        streak milestones, rewards screen, streak counter
-│       ├── lib/src/feedback/       light vibration + soft sound effects
+│       ├── lib/src/feedback/       light vibration, soft sound effects, and the quiet
+│       │                           sound behind a game (rain)
 │       ├── lib/src/app/            the app shell: theme, text size, first-run tutorial
 │       ├── lib/src/screens/        home, settings, statistics and "you won" screens
 │       ├── lib/src/widgets/        confetti, results card, tutorial cards, text size,
 │       │                           pause and game-over panels, round buttons
-│       ├── lib/src/monetization/   ads (AdMob on phones, placeholders on web) + purchases
+│       ├── lib/src/monetization/   ads (AdMob on phones, placeholders on web) and the
+│       │                           "Remove Ads" purchase (App Store on iPhones)
+│       ├── lib/src/branding/       the studio's opening screen (logo on black)
 │       ├── lib/src/random/         random numbers that match on every device
 │       ├── lib/src/services/       bundles all of the above for an app
 │       ├── assets/sounds/          the five sound effects (tiny WAV files)
-│       ├── tool/                   script that generates the sounds
+│       ├── lib/ambience/           the rain sound (only games that ask for it carry it)
+│       ├── assets/branding/        the CnG Productions logo (SVG and PNG)
+│       ├── tool/                   scripts that generate the sounds and the logo
 │       └── test/
 └── apps/
     ├── sudoku/               ← the Sudoku app
     │   ├── lib/
     │   │   ├── main.dart           app start-up
     │   │   ├── app.dart            Sudoku inside the shared app shell
+    │   │   ├── store_config.dart   who publishes it, under what names and ids
+    │   │   │                       (the one place to change them)
+    │   │   ├── ad_config.dart      its ad unit ids (test ids for now)
     │   │   ├── engine/             puzzle generator, solver, difficulty grading
     │   │   ├── game/               game rules, undo, notes, timer, saving
     │   │   ├── screens/            game screen, tutorial cards, and thin wrappers
     │   │   │                       around the shared home/settings/stats/win screens
     │   │   └── widgets/            board, number pad, action buttons
+    │   ├── store/                  for the App Store: the draft listing, the icon,
+    │   │                           and the privacy and support pages
+    │   ├── tool/                   copies store_config.dart into the platform
+    │   │                           files; makes the icons, the store screenshots;
+    │   │                           helpers of the TestFlight workflow
     │   ├── test/                   unit + widget tests
     │   └── web/  android/  ios/    platform folders made by Flutter
     └── minesweeper/          ← Minefield: Naval Sweep
@@ -176,6 +195,11 @@ The two games are separate apps (`com.smallgames.sudoku` and
 
 To build an installable file instead, run `flutter build apk`. The file ends
 up in `build/app/outputs/flutter-apk/app-release.apk`.
+
+### iPhone without a Mac (TestFlight)
+
+Sudoku can be built in the cloud and installed through Apple's TestFlight
+app: see [Sudoku: getting it into the App Store](#sudoku-getting-it-into-the-app-store).
 
 ### iPhone (needs a Mac)
 
@@ -315,6 +339,54 @@ test that the islands come out the same):
 - **Larger text.** Settings → Larger text makes the numbers, notes and all
   other text bigger.
 
+## Sudoku: the rainy look
+
+Sudoku is a game for a rainy day. A new player gets the **Rainy** theme:
+
+- **A soft blue-grey look.** The board and the cards are a shade darker
+  than the page, and the numbers are near white on them. Everything drawn
+  on the board (the puzzle's numbers, your own, notes, wrong numbers, the
+  lines) has at least the contrast it has in Midnight; a test compares the
+  two themes, also on highlighted cells.
+- **Rain behind the game.** Every screen is a window: far-off lights out of
+  focus, drops that gather on the glass and run down it, and fine rain
+  falling. It is drawn *behind* the screen and never over it. The board is
+  one solid panel on top of it, and in this theme each key of the number
+  pad is a tile of its own, so nothing moves behind a number.
+- **Easy on the phone.** The window is drawn once and kept; only the rain
+  is redrawn, about thirty times a second. It rests while another screen
+  covers it and while the game is in the background.
+- **Reduce motion** stops it: the drops sit on the glass and no rain
+  falls. Either the phone's own setting or *Settings → Reduce motion* in
+  the game does it.
+- **Soft rain to listen to.** *Settings → Rain sound*, on from the start
+  and quiet. It plays under your own music and never stops it, is silent
+  when an iPhone is switched to silent, stops when the game is put away,
+  and makes way for video ads. (In a browser it starts with the first tap:
+  browsers play nothing before that.)
+- **The other themes are still there.** Midnight is free to pick in
+  *Settings → Color theme*; Forest, Dusk and Ember are streak rewards, as
+  before. A player who picked a theme keeps it. Those four are plain: no
+  rain behind them. The rain sound is its own switch and plays in any
+  theme.
+
+Where it is: the colors are `CalmColors.rain` in
+`packages/game_core/lib/src/theme/calm_theme.dart`, the rain is
+`rain_backdrop.dart` beside it, the sound is `AmbienceSound.rain` in
+`packages/game_core/lib/src/feedback/ambience.dart`. Sudoku asks for them
+in `apps/sudoku/lib/app.dart` (`sudokuThemes`, `sudokuAmbience`). Minefield
+does not, and is unchanged.
+
+The rain sound is not a recording. It is made by the same script as the
+sound effects (see "Changing the sounds"), so there is nothing to license;
+`packages/game_core/lib/ambience/README.md` says so next to the file. **It
+has been measured but not listened to by a person:** it was made on a
+machine with no loudspeaker. Its loudness, its balance of low and high, and
+the join where it repeats are checked by tests. Whether it sounds like
+rain you want to hear is for the first person with a phone in hand to say.
+If it does not, the numbers in the script are there to change, and the
+switch is in Settings.
+
 ## Daily streak and rewards
 
 Solving the daily puzzle day after day builds a **streak**, shown big on the
@@ -366,10 +438,11 @@ recolor a theme, edit `CalmColors` and `CalmThemes` in
 
 ### Changing the sounds
 
-The five sounds (a tick, a mistake, a win chime, a far-off boom and a
-ship's horn) are made by a small script from plain tones and filtered
-noise (no recordings, so nothing to license). To retune them, edit the numbers in
-`packages/game_core/tool/generate_sounds.dart` and run:
+The five sound effects (a tick, a mistake, a win chime, a far-off boom and
+a ship's horn) and Sudoku's rain are made by a small script from plain
+tones and filtered noise (no recordings, so nothing to license). To retune
+them, edit the numbers in `packages/game_core/tool/generate_sounds.dart`
+and run:
 
 ```bash
 cd packages/game_core
@@ -674,7 +747,11 @@ differs):
   third finished game, shown when moving on from the results or from the
   "ship is lost" panel.
 - **Remove Ads** (in Settings) switches all of it off: no banner, no
-  full-screen ads, and hints and the extra life need no video.
+  full-screen ads, and hints and the extra life need no video. In Sudoku on
+  iPhones it is a real one-time purchase through the App Store, with
+  "Restore purchases" under it. Once it is bought, the ad software is not
+  even started. (On Android, on the web and in Minefield it is still a
+  free test switch, labelled as one.)
 - **In Minefield** the extra life is offered when a mine goes off (it
   repairs the ship), and the video-or-free-hint button is the sonar scan.
 
@@ -693,7 +770,8 @@ Privacy, on phones:
   consent form is shown. Settings then gets a "Privacy choices" entry so the
   answer can be changed later.
 - On iPhones, Apple's "Allow tracking?" prompt is shown once, with a plain
-  explanation.
+  explanation. It waits until the game is really on screen (asked while an
+  app is still launching, iOS shows nothing).
 - Ads are only personalized when consent is in place and tracking was not
   refused. Otherwise only non-personalized ads are requested. If consent is
   required and was not given, no ads are requested at all.
@@ -715,26 +793,30 @@ for each game. One AdMob account covers both.
    **app id** (it has a `~` in it).
 3. **Create three ad units for each app**: one *Banner*, one *Interstitial*
    and one *Rewarded*. Each gets an **ad unit id** (it has a `/` in it).
-4. **Paste the ids** over the test ids in **`apps/sudoku/lib/ad_config.dart`**.
-   That is the one file for all eight ids. The two app ids must also go in
-   `apps/sudoku/android/app/src/main/AndroidManifest.xml` and
-   `apps/sudoku/ios/Runner/Info.plist` (both are marked with a comment).
-   Then delete the test named "for now, only Google's official test ids" in
+4. **Paste the ids** over the test ids. For Sudoku: the six ad unit ids
+   (with a `/`) go in **`apps/sudoku/lib/ad_config.dart`**, and the two app
+   ids (with a `~`) in **`apps/sudoku/lib/store_config.dart`**. Then run
+   `dart run tool/apply_store_config.dart` in `apps/sudoku`, which copies
+   the app ids to where the phones look for them. Delete the test named
+   "for now, only Google's official test ids" in
    `apps/sudoku/test/ad_config_test.dart` and run `flutter test`: the other
-   tests in that file fail if the three files disagree.
-   For Minefield the same three files and the same test are under
-   `apps/minesweeper/`.
+   tests fail if the files disagree.
+   For Minefield all eight ids are in `apps/minesweeper/lib/ad_config.dart`,
+   and the two app ids must also be pasted into
+   `apps/minesweeper/android/app/src/main/AndroidManifest.xml` and
+   `apps/minesweeper/ios/Runner/Info.plist` (both are marked with a
+   comment); the same test is under `apps/minesweeper/`.
 5. **Set up the consent message** in AdMob under *Privacy & messaging*:
    create and publish the *European regulations* message (and the *US
    states* one if you want it). Until a message is published, no consent
    form can appear, so do this before releasing in Europe. For iPhone you
    can also add the *IDFA explainer* there.
-6. **Write a privacy policy** (a simple web page) saying the game shows ads
-   through Google AdMob, which uses device identifiers, and link it in both
-   store listings. The stores also ask about this directly: Google Play's
-   *Data safety* form and "contains ads" declaration, and the App Store's
-   *App Privacy* questions (answer that data is used for third-party
-   advertising).
+6. **A privacy policy** (a simple web page) saying the game shows ads
+   through Google AdMob, which uses device identifiers, linked in both
+   store listings. Sudoku has one (see below). The stores also ask about
+   this directly: Google Play's *Data safety* form and "contains ads"
+   declaration, and the App Store's *App Privacy* questions (Sudoku's
+   answers are in `apps/sudoku/store/listing.md`).
 7. **Publish an `app-ads.txt` file.** AdMob shows you the one line to put in
    it (*Apps → View all apps → app-ads.txt*). It must be at the top of the
    developer website named in your store listings, for example
@@ -742,9 +824,11 @@ for each game. One AdMob account covers both.
    because it lives in a sub-folder.
 8. **Finish the AdMob payment setup** (address check by post, tax details).
    AdMob pays out once the balance passes its threshold.
-9. **Decide what "Remove ads" does.** In Settings it is still a free test
-   switch. Before release it has to become a real purchase, or be hidden,
-   or every player can switch ads off for nothing.
+9. **"Remove ads".** In Sudoku on iPhones it is a real purchase (see
+   below). Everywhere else it is still a free test switch: before
+   Minefield, or Sudoku on Android, is released it has to become a real
+   purchase there too, or be hidden, or every player can switch ads off for
+   nothing.
 
 Two things to never do: do not tap your own real ads (AdMob closes accounts
 for that), and do not ship with the test ids. To test safely on your own
@@ -764,9 +848,151 @@ game gets it by passing its own `AdConfig` to `GameServices.create`.
 | `FakeAdService` | The placeholders for the web and the fakes for tests |
 | `BannerStrip`, `AdBannerSlot` | The reserved strip a banner lives in |
 | `AdConfig`, `AdUnitIds` | The ids, with Google's test ids built in |
-| `PurchaseService` | "Remove Ads". Still fake: "buying" is free and instant |
+| `PurchaseService` | "Remove Ads", as games see it: is it owned, what does it cost, buy, restore |
+| `StorePurchaseService` | The decisions for the real store: the purchase is remembered on the phone, nothing waits for the store, and every way it can fail has a plain answer |
+| `InAppPurchaseStore` | The only file that touches the `in_app_purchase` plugin. It is left out of web builds |
+| `FakePurchaseService` | The free test switch for the web, Android and the tests |
 
 ---
+
+## Sudoku: getting it into the App Store
+
+Everything that can be done in this repository is done. What follows is
+what it is, where it is, and the list of things only the holder of the
+Apple and AdMob accounts can do.
+
+### What is set up
+
+| What | Where |
+| --- | --- |
+| Who publishes the game: the name under the icon, the studio (CnG Productions), the legal seller (Chris Skiles), the contact address, the bundle id, the "Remove Ads" product id, the AdMob app ids, where the pages are | **`apps/sudoku/lib/store_config.dart`**, the one file to edit. After a change, run `dart run tool/apply_store_config.dart` in `apps/sudoku`; a test fails if that was forgotten |
+| Bundle id `com.cngproductions.sudoku`, version 1.0.0, build 1 | `store_config.dart` and `apps/sudoku/pubspec.yaml` (`version: 1.0.0+1`) |
+| App icon: the game's own mark (a small board with a raindrop on its lit tile) on a rainy sky, in every size iOS asks for, with no transparency | `apps/sudoku/ios/Runner/Assets.xcassets/AppIcon.appiconset/`, made by `tool/make_icons.py` |
+| Launch screen: the CnG Productions logo on black, then the same logo for a moment in the app before the home screen | `LaunchScreen.storyboard`, `StudioIntro` in `game_core` |
+| The CnG Productions logo itself | `packages/game_core/assets/branding/` (its README says how it was made) |
+| Ads: Apple's tracking prompt with its explanation, Google's consent form, the list of ad networks (`SKAdNetworkItems`), the AdMob app id read from the config | `apps/sudoku/ios/Runner/Info.plist`, `game_core` |
+| "Remove Ads" as a one-time purchase, with "Restore purchases" | `game_core` (`StorePurchaseService`); product id in `store_config.dart` |
+| Privacy policy, support page and a small landing page | Templates in `apps/sudoku/store/pages/`, written into `apps/sudoku/store/site/`, published by the Pages deploy at <https://skiles6389.github.io/Small-games-/sudoku/privacy/> and <https://skiles6389.github.io/Small-games-/sudoku/support/>. Linked in the game's Settings |
+| The draft store listing: chosen App Store name (`Rainfall Sudoku: Calm Daily`), subtitle, promotional text, description, keywords, category, in-app purchase, age rating answers, App Privacy answers, notes for the reviewer | **`apps/sudoku/store/listing.md`** |
+| Store screenshots, six each at 1320 × 2868 and 1284 × 2778 | Made by `apps/sudoku/tool/store_screenshots/` (its README says how). Not kept in the repository |
+| A workflow that builds, signs and uploads to TestFlight | `.github/workflows/sudoku-testflight.yml` |
+
+The app is for iPhone only (on an iPad it runs the way iPhone apps do), so
+Apple asks for no iPad screenshots. It is played upright.
+
+### What the account holder has to do
+
+In this order. Steps 1 to 5 get a build onto your own iPhone through
+TestFlight; the rest is for the App Store itself.
+
+1. **Register the bundle id.** <https://developer.apple.com/account> →
+   *Certificates, Identifiers & Profiles* → *Identifiers* → **+** → *App
+   IDs* → *App*. Description: `Sudoku`. Bundle ID: *Explicit*,
+   `com.cngproductions.sudoku`. Nothing needs ticking under Capabilities
+   (In-App Purchase is on by itself).
+2. **Create the app in App Store Connect.** <https://appstoreconnect.apple.com>
+   → *Apps* → **+** → *New App*. Platform iOS; name:
+   `Rainfall Sudoku: Calm Daily` (the chosen name in
+   `apps/sudoku/store/listing.md`; if Apple says it is taken, try the next
+   backup listed there); primary language English (U.S.); bundle ID: the
+   one from step 1; SKU: `cng-sudoku-ios`; full access.
+3. **Make an API key for the workflow.** App Store Connect → *Users and
+   Access* → *Integrations* → *App Store Connect API* → *Team Keys* → **+**.
+   Name: `GitHub`. Access: **Admin** (signing in the cloud needs it).
+   Download the `.p8` file (Apple lets you download it once) and note the
+   **Key ID** next to the key and the **Issuer ID** above the list.
+4. **Give GitHub the key.** In this repository: *Settings* → *Secrets and
+   variables* → *Actions* → *New repository secret*, three times:
+
+   | Secret | What to paste |
+   | --- | --- |
+   | `ASC_KEY_ID` | the Key ID |
+   | `ASC_ISSUER_ID` | the Issuer ID |
+   | `ASC_KEY_P8` | the whole text of the `.p8` file, from `-----BEGIN PRIVATE KEY-----` to `-----END PRIVATE KEY-----` (open it in a text editor) |
+
+5. **Send a build to TestFlight.** GitHub → *Actions* → *Sudoku to
+   TestFlight* → *Run workflow*. About a quarter of an hour later Apple
+   emails that the build is ready. In App Store Connect → the app →
+   *TestFlight*, add yourself under *Internal Testing*, install the
+   TestFlight app on the iPhone and try the game. Run the workflow again
+   for every new build; each gets the next build number by itself.
+6. **AdMob.** Follow [Ads: what to do before release](#ads-what-to-do-before-release)
+   for the iOS app: create the app and its three ad units in AdMob, put the
+   ids in, and publish the consent message. Until then the game shows
+   Google's test ads, which is fine for TestFlight **but not for review**:
+   Apple rejects apps that show test ads.
+7. **A real contact address.** Put it in `apps/sudoku/lib/store_config.dart`
+   (`contactEmail`) in place of the placeholder. The privacy and support
+   pages show it, and Apple wants a way to reach the developer.
+8. **Agreements and tax.** App Store Connect → *Business* (or *Agreements,
+   Tax, and Banking*): accept the **Paid Apps** agreement and fill in bank
+   and tax details. Without it, in-app purchases do not work, not even in
+   testing.
+9. **Create the in-app purchase.** App Store Connect → the app →
+   *Monetization* → *In-App Purchases* → **+**, with the values under
+   "In-app purchase" in `listing.md`. The product id must be exactly
+   `com.cngproductions.sudoku.removeads`. Try it from the TestFlight build
+   (TestFlight purchases cost nothing), and take the screenshot Apple asks
+   for there.
+10. **Fill in the store page**, from `listing.md`: subtitle, promotional
+    text, description, keywords, support and privacy URLs, category, age
+    rating, App Privacy, copyright, price (free), and the twelve
+    screenshots.
+11. **Send it for review**: choose the build, add the in-app purchase to the
+    version (the first one has to be reviewed together with the app), paste
+    the reviewer notes from `listing.md`, and submit.
+
+### The TestFlight workflow
+
+`.github/workflows/sudoku-testflight.yml` only runs when started by hand. If
+any of the three secrets is missing it ends in a few seconds, without an
+error, and says which.
+
+It builds the app without signing it, checks that what it built is the app
+the App Store expects (`tool/testflight/check_archive.sh`), and then lets
+Xcode sign and upload it. There is no certificate to create, export or
+store: Xcode signs with a distribution certificate that Apple keeps for the
+team, and the API key lets it ask for that. (Signing while building instead
+would make a new certificate on every run until Apple's limit is reached.)
+
+Unticking "Upload to TestFlight" when starting it is a rehearsal: it builds
+and signs, and uploads nothing.
+
+**It has not been run with real secrets** (there are none here), so the
+signing and the upload themselves are untested. Everything before them is
+tested: CI builds the same release archive on every pull request and checks
+it, and the workflow's first steps were run by hand. If the first real run
+fails, the step that failed and its message say where; the likely ones:
+
+| Message | Meaning |
+| --- | --- |
+| "did not accept the API key (401)" | The three secrets are not from the same key, or the key was revoked |
+| "is not registered in this Apple Developer account" | Step 1 above has not been done |
+| "Cloud signing permission error", or no certificate found, at the signing step | The API key does not have the Admin role |
+| An error naming the app or its bundle id at the upload | Step 2 above has not been done |
+| "The bundle version must be higher than the previously uploaded version" | Run it again with a higher build number |
+
+A repository *variable* (not a secret) named `APPLE_TEAM_ID` overrides the
+team the workflow finds by itself. It should not be needed.
+
+### Changing who the seller is
+
+`sellerName` in `store_config.dart` is the legal seller, which for an
+individual Apple Developer account is a person's name (Apple shows it on
+the store page). If the account is turned into a company's, change that one
+line, run the tool, and change the copyright in App Store Connect. The
+studio name, CnG Productions, is separate and stays.
+
+### Not done, on purpose
+
+- **iPad.** Supporting it properly means a layout for the wide screen and
+  five more screenshots.
+- **Android.** Its app id is still `com.smallgames.sudoku`, and "Remove
+  ads" there is still the free test switch. Both want settling before a
+  Google Play release; the purchase code is ready for it.
+- **An `app-ads.txt` file** (step 7 of the ads list). It has to be at the
+  top of a web site, and GitHub Pages puts this site in a sub-folder. Ads
+  work without it; AdMob only nags.
 
 ## Adding the next game
 
@@ -817,7 +1043,9 @@ These ready-made pieces can be dropped into the new game too:
 | The streak on the home screen | `StreakCounter(today: ..., onTap: ...)`, opening `StreakRewardsScreen(today: ...)` |
 | A "Reward unlocked!" moment | `ResultsCard(footer: RewardUnlockedBanner(rewards: ...))` |
 | Free hints before ads | `services.earnHint(context)` instead of `earnReward` |
-| Color themes | `CalmTheme.build(services.theme.colors)` and `ThemePicker()` in settings |
+| Color themes | `ThemePicker()` in settings (the shared settings screen has it). `GameServices.create(themes: ...)` gives a game its own list, its own look first |
+| A picture behind every screen | A theme with a `backdrop` (see `CalmThemes.rain`), and `CalmScaffold` instead of `Scaffold` for the game's own screens |
+| A quiet background sound | `GameServices.create(ambienceSound: AmbienceSound.rain)`, and the sound's file named in the game's `pubspec.yaml` |
 | A first-run tutorial | Give `CalmGameApp` the `TutorialPage`s; `openHowToPlay(context, pages)` shows them again from Settings |
 | Larger text | Built into `CalmGameApp`. A board that draws its own text can ask `CalmTextScale.isLarger(context)` |
 | A mistake limit setting | `settings.mistakeLimit` (3 unless the player changes it; 0 means off) |

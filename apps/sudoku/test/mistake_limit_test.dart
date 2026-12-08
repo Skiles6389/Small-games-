@@ -14,6 +14,8 @@ import 'package:sudoku/engine/sudoku_generator.dart';
 import 'package:sudoku/game/game_controller.dart';
 import 'package:sudoku/game/sudoku_game.dart';
 
+import 'sudoku_services.dart';
+
 final today = DateTime(2026, 12, 2, 10);
 
 List<int> emptyCells(SudokuGame game) => [
@@ -266,7 +268,7 @@ void main() {
 
     for (final mode in ['daily', ...Difficulty.values.map((d) => d.name)]) {
       test('$mode: the third mistake ends the game', () async {
-        final services = GameServices.inMemory(gameId: 'sudoku');
+        final services = sudokuServices();
         final c = await start(services, mode);
         c.resumeTimer();
         expect(c.game.mistakeLimit, 3);
@@ -298,7 +300,7 @@ void main() {
     }
 
     test('a game that is over takes no input of any kind', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.daily(services, today);
       c.resumeTimer();
       blunder(c);
@@ -335,7 +337,7 @@ void main() {
   group('games started before the limit applied', () {
     test('today\'s daily from the old version picks the limit up', () async {
       // Chris's game: the Dec 2 daily with 16 mistakes and no limit.
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await saveGameFromOldVersion(
         services,
         'daily',
@@ -365,7 +367,7 @@ void main() {
     });
 
     test('a saved game from the old version picks the limit up', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await saveGameFromOldVersion(
         services,
         'current',
@@ -385,7 +387,7 @@ void main() {
 
     test('a daily started with the limit off gets it when it is switched '
         'on', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setMistakeLimit(0);
       final c = await GameController.daily(services, today);
       c.resumeTimer();
@@ -405,7 +407,7 @@ void main() {
     });
 
     test('it also applies when switched on from the home screen', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setMistakeLimit(0);
       final first = await GameController.daily(services, today);
       first.resumeTimer();
@@ -427,7 +429,7 @@ void main() {
 
   group('a player who switched the limit off', () {
     test('plays without one, in every mode', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setMistakeLimit(0);
       for (final c in [
         await GameController.daily(services, today),
@@ -445,7 +447,7 @@ void main() {
     });
 
     test('switching it off part-way lifts it from the game in play', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -462,7 +464,7 @@ void main() {
     });
 
     test('switching it off does not bring a lost game back', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
@@ -492,7 +494,7 @@ void main() {
     });
 
     test('restart picks up a limit switched on since', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setMistakeLimit(0);
       final c = await GameController.daily(services, today);
       c.resumeTimer();
@@ -511,7 +513,7 @@ void main() {
     });
 
     test('a finished controller stops following the setting', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setMistakeLimit(0);
       final c = await GameController.newGame(
         services,
@@ -529,7 +531,7 @@ void main() {
         'video for an extra life', (tester) async {
       usePhoneScreen(tester);
       // Nothing saved at all: not even "tutorial seen".
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await tester.pumpWidget(
         SudokuApp(services: services, clock: () => today),
       );
@@ -587,7 +589,7 @@ void main() {
       tester,
     ) async {
       usePhoneScreen(tester);
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await tester.pumpWidget(
         SudokuApp(services: services, clock: () => today),
       );
@@ -612,7 +614,7 @@ void main() {
     testWidgets('the unfinished daily from the old version is limited when '
         'it is opened again', (tester) async {
       usePhoneScreen(tester);
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setTutorialSeen(true);
       final old = SudokuGame(SudokuGenerator.daily(today));
       await saveGameFromOldVersion(services, 'daily', old, mistakes: 16);
@@ -636,7 +638,7 @@ void main() {
     testWidgets('switching the limit on in Settings during a game applies '
         'to that game', (tester) async {
       usePhoneScreen(tester);
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.settings.setTutorialSeen(true);
       await services.settings.setMistakeLimit(0);
       await tester.pumpWidget(

@@ -5,6 +5,7 @@ import '../services/game_services.dart';
 import '../stats/stats_repository.dart';
 import '../theme/calm_theme.dart';
 import '../util/format.dart';
+import '../widgets/calm_scaffold.dart';
 
 /// One row of the statistics screen: a difficulty (or other mode) and the
 /// name its results are saved under.
@@ -37,7 +38,7 @@ class GameStatsScreen extends StatelessWidget {
     final colors = CalmColors.of(context);
     final today = clock();
 
-    return Scaffold(
+    return CalmScaffold(
       appBar: AppBar(title: const Text('Statistics')),
       body: ListenableBuilder(
         listenable: Listenable.merge([services.stats, services.streak]),

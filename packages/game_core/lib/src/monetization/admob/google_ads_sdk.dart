@@ -6,6 +6,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ad_service.dart';
+import 'app_on_screen.dart';
 import 'ads_sdk.dart';
 
 /// The real thing: Google's Mobile Ads SDK (AdMob), its consent service
@@ -17,6 +18,18 @@ import 'ads_sdk.dart';
 class GoogleAdsSdk implements AdsSdk {
   /// How long to wait for Google's consent service to answer.
   static const _consentTimeout = Duration(seconds: 12);
+
+  /// How long after the game's first frame the opening screen is over
+  /// (see `StudioIntro`: 1.2 s and a 0.3 s fade), with a little to spare.
+  static const _afterOpening = Duration(milliseconds: 1800);
+
+  Future<void>? _whenOnScreen;
+
+  /// Completes when the game is on screen and its opening screen is over
+  /// (see [whenAppIsOnScreen]). The wait happens once; after that this
+  /// returns at once.
+  Future<void> _onScreen() =>
+      _whenOnScreen ??= whenAppIsOnScreen(settle: _afterOpening);
 
   @override
   Future<ConsentOutcome> gatherConsent() async {
@@ -34,6 +47,12 @@ class GoogleAdsSdk implements AdsSdk {
       onTimeout: () => false,
     );
     if (ok) {
+      // Nothing is put in front of the player before the game is on
+      // screen and its opening screen (the studio's logo, a second and a
+      // half) is over. The questions that follow (Google's form, Apple's
+      // tracking prompt) then appear over the game, not over the logo or
+      // over a launch screen, where iOS may not show them at all.
+      await _onScreen();
       // Shows the form only if one is required; otherwise returns at once.
       // No timeout here: the player may take as long as they like.
       final shown = Completer<void>();
@@ -89,8 +108,9 @@ class GoogleAdsSdk implements AdsSdk {
     try {
       var status = await AppTrackingTransparency.trackingAuthorizationStatus;
       if (status == TrackingStatus.notDetermined) {
-        // Apple only shows the prompt once the app is on screen.
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        // Apple only shows the prompt to an app that is on screen and
+        // active. Asked during launch, iOS shows nothing at all.
+        await _onScreen();
         status = await AppTrackingTransparency.requestTrackingAuthorization();
       }
       return status == TrackingStatus.authorized ||

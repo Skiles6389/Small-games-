@@ -43,7 +43,8 @@ void main() {
       final reloaded = second(store);
       await reloaded.purchases.initialize();
       expect(reloaded.settings.soundEnabled, isFalse);
-      expect(reloaded.settings.themeId, 'midnight');
+      expect(reloaded.settings.themeId, isNull);
+      expect(reloaded.theme, CalmThemes.midnight);
       expect(reloaded.purchases.adsRemoved, isFalse);
 
       await b.purchases.buyRemoveAds();

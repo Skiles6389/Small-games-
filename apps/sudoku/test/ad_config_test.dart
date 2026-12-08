@@ -4,8 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:sudoku/ad_config.dart';
 
-/// The ad ids live in `lib/ad_config.dart`, but Android and iOS also need
-/// the app id in their own files. These tests make sure all three agree.
+/// The ad ids live in `lib/ad_config.dart` (and the two app ids in
+/// `lib/store_config.dart`), but Android and iOS also need the app id in
+/// their own files. These tests make sure they all agree.
 void main() {
   final manifest = File('android/app/src/main/AndroidManifest.xml')
       .readAsStringSync();
@@ -26,18 +27,25 @@ void main() {
       match!.group(1),
       sudokuAdConfig.android.appId,
       reason:
-          'Paste the Android app id into BOTH lib/ad_config.dart and '
-          'android/app/src/main/AndroidManifest.xml',
+          'Put the Android app id in lib/store_config.dart and run '
+          '`dart run tool/apply_store_config.dart`',
     );
   });
 
-  test('Info.plist has the same app id as ad_config.dart', () {
+  test('iOS gets the same app id as ad_config.dart', () {
+    // Info.plist takes it from Flutter/Store.xcconfig, which
+    // tool/apply_store_config.dart writes.
+    expect(plistString('GADApplicationIdentifier'), r'$(ADMOB_APP_ID)');
+    final written = RegExp(
+      r'^ADMOB_APP_ID = (.+)$',
+      multiLine: true,
+    ).firstMatch(File('ios/Flutter/Store.xcconfig').readAsStringSync());
     expect(
-      plistString('GADApplicationIdentifier'),
+      written?.group(1),
       sudokuAdConfig.ios.appId,
       reason:
-          'Paste the iOS app id into BOTH lib/ad_config.dart and '
-          'ios/Runner/Info.plist',
+          'Put the iOS app id in lib/store_config.dart and run '
+          '`dart run tool/apply_store_config.dart`',
     );
   });
 

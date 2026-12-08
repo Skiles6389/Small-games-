@@ -9,6 +9,7 @@ import '../services/game_services.dart';
 import '../theme/calm_theme.dart';
 import '../widgets/calm_confetti.dart';
 import '../widgets/results_card.dart';
+import '../widgets/calm_scaffold.dart';
 
 /// The celebration after a win: a badge that pops in, drifting confetti, a
 /// card with the result, and buttons for what to do next.
@@ -216,7 +217,7 @@ class _WinCelebrationScreenState extends State<WinCelebrationScreen>
       ),
     );
 
-    return Scaffold(
+    return CalmScaffold(
       body: Stack(
         children: [
           SafeArea(

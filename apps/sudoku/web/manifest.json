@@ -4,9 +4,9 @@
     "start_url": ".",
     "scope": ".",
     "display": "standalone",
-    "background_color": "#0D1626",
-    "theme_color": "#0D1626",
-    "description": "Calm, dark-mode Sudoku.",
+    "background_color": "#26313C",
+    "theme_color": "#26313C",
+    "description": "Calm Sudoku for a rainy day.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

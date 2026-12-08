@@ -534,7 +534,7 @@ void main() {
 
       await tester.tap(tile('ember'));
       await tester.pump();
-      expect(services.settings.themeId, 'midnight');
+      expect(services.settings.themeId, isNull, reason: 'nothing was picked');
       expect(services.theme.id, 'midnight');
       expect(
         find.text('Ember unlocks with a 30-day daily streak.'),

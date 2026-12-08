@@ -6,6 +6,7 @@ import '../rewards/streak_rewards_screen.dart';
 import '../services/game_services.dart';
 import '../theme/calm_theme.dart';
 import '../util/format.dart';
+import '../widgets/calm_scaffold.dart';
 
 /// The home screen every game shares: statistics, streak calendar and
 /// settings along the top, the game's logo and name, the streak counter,
@@ -204,7 +205,7 @@ class _GameHomeScreenState extends State<GameHomeScreen> {
       ],
     );
 
-    return Scaffold(
+    return CalmScaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),

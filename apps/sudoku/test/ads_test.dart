@@ -12,6 +12,8 @@ import 'package:sudoku/widgets/action_bar.dart';
 import 'package:sudoku/widgets/number_pad.dart';
 import 'package:sudoku/widgets/sudoku_board.dart';
 
+import 'sudoku_services.dart';
+
 final today = DateTime(2026, 11, 24, 10);
 
 void usePhoneScreen(WidgetTester tester, {Size size = const Size(390, 844)}) {
@@ -25,7 +27,7 @@ void usePhoneScreen(WidgetTester tester, {Size size = const Size(390, 844)}) {
 Future<GameServices> player({AdService? ads, int mistakeLimit = 3}) async {
   final GameServices services;
   if (ads == null) {
-    services = GameServices.inMemory(gameId: 'sudoku');
+    services = sudokuServices();
   } else {
     final store = MemoryStore();
     services = GameServices(
@@ -684,7 +686,7 @@ void main() {
     testWidgets('is only on the game screen', (tester) async {
       usePhoneScreen(tester);
       // First launch: the tutorial.
-      final fresh = GameServices.inMemory(gameId: 'sudoku');
+      final fresh = sudokuServices();
       await tester.pumpWidget(SudokuApp(services: fresh, clock: () => today));
       expect(find.text('Fill the grid'), findsOneWidget);
       expect(strip(), findsNothing);
@@ -770,7 +772,7 @@ void main() {
       tester,
     ) async {
       usePhoneScreen(tester);
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final ads = fakeAds(services);
       await pumpWin(tester, services);
 
@@ -793,7 +795,7 @@ void main() {
 
     testWidgets('never comes for players who removed ads', (tester) async {
       usePhoneScreen(tester);
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await services.purchases.buyRemoveAds();
       await pumpWin(tester, services);
       for (var win = 1; win <= 3; win++) {

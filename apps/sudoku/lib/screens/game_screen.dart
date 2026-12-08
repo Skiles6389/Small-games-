@@ -272,7 +272,7 @@ class _GameScreenState extends State<GameScreen>
     GameServices services,
     String title,
   ) {
-    return Scaffold(
+    return CalmScaffold(
       appBar: AppBar(
         title: Text(title),
         actions: [
