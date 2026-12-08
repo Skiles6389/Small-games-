@@ -30,10 +30,6 @@
 name: Sudoku to TestFlight
 
 on:
-  # TEMPORARY, for this pull request only: see the rainy look and hear
-  # (in the log) the rain sound start in an iPhone simulator. Removed
-  # again before the pull request is ready.
-  pull_request:
   workflow_dispatch:
     inputs:
       build_number:
@@ -61,95 +57,6 @@ env:
   APP_DIR: apps/sudoku
 
 jobs:
-  # TEMPORARY, for this pull request only (see the top of this file).
-  simulator:
-    name: TEMPORARY - the rainy look in an iPhone simulator
-    if: github.event_name == 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.50.x
-          cache: true
-      - run: flutter pub get
-      - name: Make the rain sound say in the log whether it started
-        run: |
-          python3 - <<'PY'
-          path = 'packages/game_core/lib/src/feedback/ambience.dart'
-          text = open(path).read()
-          old = "          _started = await player.start(sound);\n"
-          assert text.count(old) == 1
-          text = text.replace(old, old + "          debugPrint('[Ambience] start -> $_started');\n")
-          old = "      await _players[_turn].resume().timeout(_patience);\n"
-          assert text.count(old) == 1
-          text = text.replace(old, old + "      debugPrint('[Ambience] first copy playing, state ${_players[_turn].state}');\n")
-          old = "      _turn = 1 - _turn;\n"
-          assert text.count(old) == 1
-          text = text.replace(old, old + "      debugPrint('[Ambience] next copy, player $_turn');\n")
-          open(path, 'w').write(text)
-          PY
-      - name: Build for the simulator
-        working-directory: apps/sudoku
-        run: flutter build ios --simulator --debug
-      - name: Open it and take pictures
-        run: |
-          mkdir -p shots
-          device=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          devices = [d for runtime, ds in json.load(sys.stdin)['devices'].items() if 'iOS' in runtime for d in ds]
-          for want in ('iPhone 17 Pro Max', 'iPhone 16 Pro Max', 'iPhone 17', 'iPhone 16', 'iPhone'):
-              match = [d for d in devices if d['name'].startswith(want)]
-              if match:
-                  print(match[-1]['udid']); break
-          ")
-          echo "device: $device"
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          app=apps/sudoku/build/ios/iphonesimulator/Runner.app
-          id=com.cngproductions.sudoku
-          xcrun simctl install "$device" "$app"
-          # Saved data: the tutorial already seen and ads removed, so that
-          # the home screen shows with nothing over it. Written straight
-          # into the file, and the simulator restarted so that it reads it.
-          prefs="$(xcrun simctl get_app_container "$device" "$id" data)/Library/Preferences"
-          mkdir -p "$prefs"
-          python3 - "$prefs/$id.plist" <<'PY'
-          import plistlib, sys
-          with open(sys.argv[1], 'wb') as f:
-              plistlib.dump({
-                  'flutter.settings': '{"tutorialSeen":true}',
-                  'flutter.purchases.removeAds.store': 'true',
-              }, f, fmt=plistlib.FMT_BINARY)
-          PY
-          xcrun simctl shutdown "$device"
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          plutil -p "$prefs/$id.plist" || true
-          xcrun simctl io "$device" recordVideo --codec h264 --force shots/rainy.mov &
-          recorder=$!
-          sleep 3
-          xcrun simctl launch "$device" "$id"
-          sleep 9
-          xcrun simctl io "$device" screenshot shots/home-1.png || true
-          sleep 2
-          xcrun simctl io "$device" screenshot shots/home-2.png || true
-          sleep 14
-          xcrun simctl io "$device" screenshot shots/home-3.png || true
-          kill -INT "$recorder"; wait "$recorder" || true
-          echo "--- is it still running?"
-          xcrun simctl spawn "$device" launchctl list | grep -i sudoku || echo "NOT RUNNING"
-          echo "--- what it logged"
-          xcrun simctl spawn "$device" log show --last 2m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE "flutter|Ambience|audioplayers|AVAudioSession|AudioSession|fatal|crash|exception" | tail -60 || true
-          ls -la shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: simulator-pictures
-          path: shots
-
   secrets:
     name: Check the secrets
     runs-on: ubuntu-latest
