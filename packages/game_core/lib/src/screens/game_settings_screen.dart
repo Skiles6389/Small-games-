@@ -211,6 +211,7 @@ class GameSettingsScreen extends StatelessWidget {
     this.gameplay,
     this.largerTextSubtitle = 'Bigger numbers and text',
     this.reduceMotionToggle = false,
+    this.reduceMotionSubtitle = 'Still water, no shaking or flashes',
     this.about,
   });
 
@@ -232,6 +233,9 @@ class GameSettingsScreen extends StatelessWidget {
   /// Adds a "Reduce motion" switch under Accessibility. For games with a
   /// lot of movement (the shell applies the setting, see `CalmGameApp`).
   final bool reduceMotionToggle;
+
+  /// What that switch stops, in the game's own words.
+  final String reduceMotionSubtitle;
 
   /// Links to the game's privacy policy and support page, and who made
   /// it. They appear under an "About" heading (left out if null). The
@@ -326,7 +330,7 @@ class GameSettingsScreen extends StatelessWidget {
             if (reduceMotionToggle)
               SettingsToggle(
                 title: 'Reduce motion',
-                subtitle: 'Still water, no shaking or flashes',
+                subtitle: reduceMotionSubtitle,
                 value: settings.reduceMotion,
                 onChanged: settings.setReduceMotion,
               ),

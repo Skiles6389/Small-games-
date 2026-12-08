@@ -18,6 +18,10 @@ class SettingsScreen extends StatelessWidget {
       adsRemovedMessage:
           'Thanks! No ads, and hints and the extra life are free.',
       largerTextSubtitle: 'Bigger numbers, notes and text',
+      // The rain never stops by itself, so the game has its own switch
+      // for it, on top of the phone's.
+      reduceMotionToggle: true,
+      reduceMotionSubtitle: 'No falling rain, no confetti',
       gameplay: _gameplay,
       about: _about,
     );

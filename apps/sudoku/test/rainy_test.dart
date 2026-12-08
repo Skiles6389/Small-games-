@@ -267,12 +267,26 @@ void main() {
         findsOneWidget,
       );
 
-      // With Reduce motion it stops.
-      await services.settings.setReduceMotion(true);
+      // With Reduce motion it stops: there is a switch for it in
+      // Settings (the phone's own setting does the same).
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 600));
+      final tile = find.widgetWithText(SwitchListTile, 'Reduce motion');
+      await tester.dragUntilVisible(
+        tile,
+        find.byType(ListView),
+        const Offset(0, -200),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('No falling rain, no confetti'), findsOneWidget);
+      await tester.tap(tile);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(services.settings.reduceMotion, isTrue);
       expect(find.byKey(const ValueKey('rain')), isNot(paints..line()));
       await tester.pumpAndSettle();
+      expect(find.byType(RainBackdrop), findsOneWidget, reason: 'still there');
       await closeApp(tester);
     });
   });
