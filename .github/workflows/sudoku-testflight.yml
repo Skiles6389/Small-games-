@@ -121,7 +121,7 @@ jobs:
           with open(sys.argv[1], 'wb') as f:
               plistlib.dump({
                   'flutter.settings': '{"tutorialSeen":true}',
-                  'flutter.purchases.removeAds.store': True,
+                  'flutter.purchases.removeAds.store': 'true',
               }, f, fmt=plistlib.FMT_BINARY)
           PY
           xcrun simctl shutdown "$device"
