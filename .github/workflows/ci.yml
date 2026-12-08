@@ -67,9 +67,15 @@ jobs:
         run: flutter build apk --debug
 
   ios:
-    runs-on: macos-latest
+    # Intel image: macos-latest (arm64) has been canceling on capacity.
+    # Same Xcode pin as TestFlight so CI mirrors what we upload.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode 26.3 (App Store Connect needs the iOS 26 SDK)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -77,8 +83,8 @@ jobs:
           cache: true
       - run: flutter pub get
       # Sudoku release archive, unsigned: only to check what is inside
-      # (id, name, version, AdMob id, …). The TestFlight workflow archives
-      # with cloud-managed distribution signing; CI has no Apple secrets.
+      # (id, name, version, AdMob id, …). The TestFlight workflow signs
+      # for distribution separately; CI has no Apple secrets.
       - name: Build the Sudoku iOS app (release archive, unsigned)
         working-directory: apps/sudoku
         run: flutter build ipa --release --no-codesign
