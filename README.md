@@ -948,27 +948,32 @@ TestFlight; the rest is for the App Store itself.
 any of the three secrets is missing it ends in a few seconds, without an
 error, and says which.
 
-It builds the app without signing it, checks that what it built is the app
-the App Store expects (`tool/testflight/check_archive.sh`), and then lets
-Xcode sign and upload it. There is no certificate to create, export or
-store: Xcode signs with a distribution certificate that Apple keeps for the
-team, and the API key lets it ask for that. (Signing while building instead
-would make a new certificate on every run until Apple's limit is reached.)
+It writes the release configs (including the build number), archives the
+app with Xcode's automatic / cloud-managed distribution signing (using the
+API key), checks that what it built is the app the App Store expects
+(`tool/testflight/check_archive.sh`), and then exports and uploads. There
+is no certificate to create, export or store: Xcode signs the app and every
+embedded framework with a distribution certificate Apple keeps for the
+team. The archive must be signed this way; an unsigned archive
+(`--no-codesign`) leaves vendor frameworks (GoogleMobileAds,
+UserMessagingPlatform) with an ad-hoc signature that App Store Connect
+rejects.
 
 Unticking "Upload to TestFlight" when starting it is a rehearsal: it builds
-and signs, and uploads nothing.
+and signs, and uploads nothing. Each run uses `github.run_number` as the
+build number unless you type a higher one.
 
-**It has not been run with real secrets** (there are none here), so the
-signing and the upload themselves are untested. Everything before them is
-tested: CI builds the same release archive on every pull request and checks
-it, and the workflow's first steps were run by hand. If the first real run
-fails, the step that failed and its message say where; the likely ones:
+CI still builds an unsigned release archive on every pull request only to
+check what is inside it (id, name, version, AdMob id); that path is not
+what gets uploaded. If a TestFlight run fails, the step that failed and its
+message say where; the likely ones:
 
 | Message | Meaning |
 | --- | --- |
 | "did not accept the API key (401)" | The three secrets are not from the same key, or the key was revoked |
 | "is not registered in this Apple Developer account" | Step 1 above has not been done |
-| "Cloud signing permission error", or no certificate found, at the signing step | The API key does not have the Admin role |
+| "Cloud signing permission error", or no certificate found, at the archive step | The API key does not have the Admin role |
+| "Invalid Signature" / code 90035 naming a `.framework` | The archive was built unsigned; the workflow must sign during `xcodebuild archive` |
 | An error naming the app or its bundle id at the upload | Step 2 above has not been done |
 | "The bundle version must be higher than the previously uploaded version" | Run it again with a higher build number |
 

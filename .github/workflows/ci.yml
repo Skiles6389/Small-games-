@@ -76,10 +76,9 @@ jobs:
           flutter-version: 3.50.x
           cache: true
       - run: flutter pub get
-      # Sudoku is built the way the TestFlight workflow builds it (a
-      # release archive, not signed), and the result is looked into: the
-      # id, name and version, the AdMob app id and the rest of what the
-      # App Store expects must really have arrived in the app.
+      # Sudoku release archive, unsigned: only to check what is inside
+      # (id, name, version, AdMob id, …). The TestFlight workflow archives
+      # with cloud-managed distribution signing; CI has no Apple secrets.
       - name: Build the Sudoku iOS app (release archive, unsigned)
         working-directory: apps/sudoku
         run: flutter build ipa --release --no-codesign

@@ -1,3 +1,5 @@
 #include "Generated.xcconfig"
 // The name under the icon and the AdMob app id (from lib/store_config.dart).
 #include "Store.xcconfig"
+// Optional: see Release.xcconfig.
+#include? "Signing.xcconfig"
