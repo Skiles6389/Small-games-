@@ -783,6 +783,41 @@ void main() {
     });
   });
 
+  group('players who removed ads', () {
+    Future<(FakeAdsSdk, GameServices)> start({required bool removed}) async {
+      final sdk = FakeAdsSdk();
+      final ads = AdMobAdService(
+        sdk: sdk,
+        units: AdUnitIds.googleTestIos,
+        retryDelay: const Duration(seconds: 30),
+      );
+      addTearDown(ads.dispose);
+      final store = MemoryStore();
+      final purchases = FakePurchaseService(store);
+      if (removed) await purchases.buyRemoveAds();
+      final services = GameServices(
+        gameId: 'g',
+        store: store,
+        ads: ads,
+        purchases: purchases,
+        haptics: RecordingHaptics(),
+      );
+      await services.initialize();
+      // Whatever start-up does on its own has happened by now.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return (sdk, services);
+    }
+
+    test('get no ad software at all: no consent form, no tracking question, '
+        'nothing loaded', () async {
+      final (sdk, _) = await start(removed: true);
+      expect(sdk.log, isEmpty);
+      final (fresh, _) = await start(removed: false);
+      expect(fresh.log, containsAllInOrder(['consent', 'tracking prompt']));
+      expect(fresh.log.where((e) => e.startsWith('initialize')), hasLength(1));
+    });
+  });
+
   group('choosing the ad service for a device', () {
     tearDown(() => debugDefaultTargetPlatformOverride = null);
 

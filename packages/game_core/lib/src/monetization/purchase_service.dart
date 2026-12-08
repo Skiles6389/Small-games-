@@ -2,26 +2,64 @@ import 'package:flutter/foundation.dart';
 
 import '../storage/key_value_store.dart';
 
-enum PurchaseResult { purchased, cancelled, failed }
+/// How an attempt to buy "Remove Ads" ended.
+enum PurchaseResult {
+  /// Bought (or already owned). Ads are gone.
+  purchased,
 
-/// In-app purchases. For now the only product is "Remove Ads".
+  /// The player closed the store's sheet. Nothing to say about it.
+  cancelled,
+
+  /// The store said no, or something went wrong. Nothing was charged.
+  failed,
+
+  /// The store is waiting for someone else's approval (Apple's "Ask to
+  /// Buy"). Ads go away by themselves when the approval comes.
+  pending,
+
+  /// The store can not be reached, or does not know the product (it has
+  /// not been set up there yet).
+  unavailable,
+}
+
+/// How "Restore purchases" ended.
+enum RestoreResult {
+  /// "Remove Ads" is owned (again). Ads are gone.
+  restored,
+
+  /// The store answered, and this account never bought it.
+  nothingToRestore,
+
+  /// The store could not be reached.
+  failed,
+}
+
+/// In-app purchases. The only product is "Remove Ads", bought once and
+/// kept for good.
 ///
-/// Like [AdService], the app only uses this interface; a real store-backed
-/// implementation (e.g. with the `in_app_purchase` package) can replace
-/// [FakePurchaseService] later.
+/// Like `AdService`, the app only uses this interface. Phones talk to the
+/// real store (`StorePurchaseService`); the web playtest and the tests
+/// use [FakePurchaseService].
 abstract class PurchaseService extends ChangeNotifier {
   Future<void> initialize();
 
   /// True once "Remove Ads" has been bought (or restored).
   bool get adsRemoved;
 
-  /// Text for the buy button, e.g. "\$2.99". Real stores provide this.
-  String get removeAdsPrice;
+  /// The price as the store words it for this player ("\$2.99"), or null
+  /// while the store has not said (offline, or the product is not set up
+  /// yet).
+  String? get removeAdsPrice;
+
+  /// True for a pretend store, where nothing is ever charged. The
+  /// settings screen says so, and offers to undo the purchase.
+  bool get isPretend => false;
 
   Future<PurchaseResult> buyRemoveAds();
 
-  /// Re-applies purchases made earlier (e.g. after reinstalling).
-  Future<void> restorePurchases();
+  /// Re-applies a purchase made earlier (after reinstalling, or on a new
+  /// phone). Apple requires apps to offer this.
+  Future<RestoreResult> restorePurchases();
 }
 
 /// Pretend store: buying always succeeds instantly and is remembered on the
@@ -51,6 +89,9 @@ class FakePurchaseService extends PurchaseService {
   String get removeAdsPrice => 'Free (test)';
 
   @override
+  bool get isPretend => true;
+
+  @override
   Future<PurchaseResult> buyRemoveAds() async {
     _adsRemoved = true;
     await _store.setString(_key, 'true');
@@ -59,9 +100,12 @@ class FakePurchaseService extends PurchaseService {
   }
 
   @override
-  Future<void> restorePurchases() async {
+  Future<RestoreResult> restorePurchases() async {
     await initialize();
     notifyListeners();
+    return _adsRemoved
+        ? RestoreResult.restored
+        : RestoreResult.nothingToRestore;
   }
 
   /// Development helper to bring ads back.

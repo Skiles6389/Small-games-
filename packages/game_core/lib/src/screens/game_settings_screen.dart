@@ -59,9 +59,145 @@ class SettingsToggle extends StatelessWidget {
   }
 }
 
+/// A web page the settings screen links to.
+@immutable
+class AboutLink {
+  const AboutLink({
+    required this.title,
+    required this.subtitle,
+    required this.url,
+  });
+
+  final String title;
+  final String subtitle;
+  final Uri url;
+}
+
+/// What the settings screen says about the game under "About".
+@immutable
+class GameAbout {
+  const GameAbout({required this.links, this.credit});
+
+  /// The privacy policy first, then support.
+  final List<AboutLink> links;
+
+  /// A line at the very bottom of the screen, e.g. who made the game.
+  final String? credit;
+}
+
+/// "Remove ads" and "Restore purchases", with what the store had to say
+/// about each try.
+class _PurchaseTiles extends StatefulWidget {
+  const _PurchaseTiles({required this.adsRemovedMessage});
+
+  final String adsRemovedMessage;
+
+  @override
+  State<_PurchaseTiles> createState() => _PurchaseTilesState();
+}
+
+class _PurchaseTilesState extends State<_PurchaseTiles> {
+  /// True while the store is busy with a purchase or a restore: no
+  /// second one is started meanwhile.
+  bool _busy = false;
+
+  void _say(ScaffoldMessengerState messenger, String? message) {
+    if (message == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _buy() async {
+    if (_busy) return;
+    final purchases = GameServices.of(context).purchases;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final result = await purchases.buyRemoveAds();
+    if (mounted) setState(() => _busy = false);
+    _say(messenger, switch (result) {
+      // (The tile itself now says thank you.)
+      PurchaseResult.purchased => null,
+      // Closing the store's sheet needs no comment.
+      PurchaseResult.cancelled => null,
+      PurchaseResult.failed =>
+        "The purchase didn't go through, and you have not been charged. "
+            'Please try again later.',
+      PurchaseResult.pending =>
+        'Waiting for approval. Ads will go away as soon as the purchase '
+            'is approved.',
+      PurchaseResult.unavailable =>
+        "This purchase isn't available right now. Please check your "
+            'connection and try again later.',
+    });
+  }
+
+  Future<void> _restore() async {
+    if (_busy) return;
+    final purchases = GameServices.of(context).purchases;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    final result = await purchases.restorePurchases();
+    if (mounted) setState(() => _busy = false);
+    _say(messenger, switch (result) {
+      RestoreResult.restored => 'Purchases restored. Ads are removed.',
+      RestoreResult.nothingToRestore =>
+        'No earlier purchase was found for this account.',
+      RestoreResult.failed =>
+        "The store couldn't be reached. Please check your connection and "
+            'try again later.',
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final purchases = GameServices.of(context).purchases;
+    final colors = CalmColors.of(context);
+    final price = purchases.removeAdsPrice;
+    final String subtitle;
+    if (purchases.adsRemoved) {
+      subtitle = widget.adsRemovedMessage;
+    } else if (purchases.isPretend) {
+      subtitle = 'Test purchase · $price';
+    } else if (price != null) {
+      subtitle = '$price · Pay once, keep it for good';
+    } else {
+      subtitle = 'Pay once, keep it for good';
+    }
+    return Column(
+      children: [
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+          title: const Text('Remove ads'),
+          subtitle: Text(subtitle, style: TextStyle(color: colors.textMuted)),
+          trailing: purchases.adsRemoved
+              ? Icon(Icons.check_rounded, color: colors.accent)
+              : _busy
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.chevron_right_rounded),
+          onTap: purchases.adsRemoved || _busy ? null : _buy,
+        ),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+          title: const Text('Restore purchases'),
+          subtitle: Text(
+            'Already paid to remove ads? Get it back here',
+            style: TextStyle(color: colors.textMuted),
+          ),
+          onTap: _busy ? null : _restore,
+        ),
+      ],
+    );
+  }
+}
+
 /// The settings screen every game shares: color theme, vibration and
-/// sound, larger text, "How to play", Remove Ads, privacy choices and
-/// resetting statistics.
+/// sound, larger text, "How to play", Remove Ads, privacy choices, links
+/// to the privacy policy and support, and resetting statistics.
 ///
 /// A game adds its own switches with [gameplay]; they appear under a
 /// "Gameplay" heading (which is left out if there are none).
@@ -74,6 +210,7 @@ class GameSettingsScreen extends StatelessWidget {
     this.gameplay,
     this.largerTextSubtitle = 'Bigger numbers and text',
     this.reduceMotionToggle = false,
+    this.about,
   });
 
   /// Opens the game's tutorial (see `openHowToPlay`).
@@ -94,6 +231,27 @@ class GameSettingsScreen extends StatelessWidget {
   /// Adds a "Reduce motion" switch under Accessibility. For games with a
   /// lot of movement (the shell applies the setting, see `CalmGameApp`).
   final bool reduceMotionToggle;
+
+  /// Links to the game's privacy policy and support page, and who made
+  /// it. They appear under an "About" heading (left out if null). The
+  /// App Store requires the privacy policy to be reachable from inside
+  /// the app.
+  final GameAbout? about;
+
+  /// Opens [link] in the browser, or says where it is if that fails (so
+  /// that it can still be typed in).
+  static Future<void> _open(BuildContext context, AboutLink link) async {
+    final services = GameServices.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (await services.links.open(link.url)) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text("That page couldn't be opened. It is at ${link.url}"),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,31 +334,7 @@ class GameSettingsScreen extends StatelessWidget {
               onTap: () => onHowToPlay(context),
             ),
             const SettingsSection('Ads'),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Remove ads'),
-              subtitle: Text(
-                purchases.adsRemoved
-                    ? adsRemovedMessage
-                    : 'Test purchase · ${purchases.removeAdsPrice}',
-                style: TextStyle(color: colors.textMuted),
-              ),
-              trailing: purchases.adsRemoved
-                  ? Icon(Icons.check_rounded, color: colors.accent)
-                  : const Icon(Icons.chevron_right_rounded),
-              onTap: purchases.adsRemoved ? null : purchases.buyRemoveAds,
-            ),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              title: const Text('Restore purchases'),
-              onTap: () async {
-                final messenger = ScaffoldMessenger.of(context);
-                await purchases.restorePurchases();
-                messenger.showSnackBar(
-                  const SnackBar(content: Text('Purchases restored')),
-                );
-              },
-            ),
+            _PurchaseTiles(adsRemovedMessage: adsRemovedMessage),
             // Only shown where the law gives players this choice.
             ValueListenableBuilder<bool>(
               valueListenable: services.ads.privacyOptionsRequired,
@@ -225,6 +359,20 @@ class GameSettingsScreen extends StatelessWidget {
                 title: const Text('Bring ads back (testing)'),
                 onTap: purchases.resetForTesting,
               ),
+            if (about != null) ...[
+              const SettingsSection('About'),
+              for (final link in about!.links)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                  title: Text(link.title),
+                  subtitle: Text(
+                    link.subtitle,
+                    style: TextStyle(color: colors.textMuted),
+                  ),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 20),
+                  onTap: () => _open(context, link),
+                ),
+            ],
             const SettingsSection('Data'),
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
@@ -261,6 +409,15 @@ class GameSettingsScreen extends StatelessWidget {
                 }
               },
             ),
+            if (about?.credit != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 0),
+                child: Text(
+                  about!.credit!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.textMuted, fontSize: 12),
+                ),
+              ),
           ],
         ),
       ),

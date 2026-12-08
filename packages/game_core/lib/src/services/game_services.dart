@@ -6,6 +6,7 @@ import '../feedback/sound_player.dart';
 import '../monetization/ad_config.dart';
 import '../monetization/ad_service.dart';
 import '../monetization/platform_ads.dart';
+import '../monetization/platform_purchases.dart';
 import '../monetization/purchase_service.dart';
 import '../rewards/streak_reward_plan.dart';
 import '../rewards/streak_rewards.dart';
@@ -14,6 +15,7 @@ import '../stats/stats_repository.dart';
 import '../storage/key_value_store.dart';
 import '../storage/save_slot.dart';
 import '../theme/calm_theme.dart';
+import 'link_opener.dart';
 
 /// What solving a daily puzzle did to the streak, and what it earned.
 @immutable
@@ -39,6 +41,7 @@ class GameServices {
     SoundPlayer sounds = const SilentSoundPlayer(),
     StreakRewardPlan rewardPlan = StreakRewardPlan.standard,
     this.interstitialEvery = 3,
+    this.links = const BrowserLinkOpener(),
     bool ownSettings = false,
     Map<FeedbackEvent, String> feedbackSounds = GameFeedback.defaultSounds,
   }) : settings = SettingsController(
@@ -85,10 +88,14 @@ class GameServices {
       ? '$gameId.${FakePurchaseService.sharedStorageKey}'
       : FakePurchaseService.sharedStorageKey;
 
-  /// Real storage, vibration and sound on the device, and fake purchases.
+  /// Real storage, vibration and sound on the device.
   ///
   /// With an [adConfig], Android and iOS get real AdMob ads. The web (and
   /// a game without a config) gets labeled placeholder ads instead.
+  ///
+  /// With a [removeAdsProductId], iPhones sell "Remove Ads" through the
+  /// App Store under that product id. Everywhere else (and for a game
+  /// without one) the purchase is a pretend one that charges nothing.
   ///
   /// [ownSettings] has no default on purpose: see [settingsKeyFor]. New
   /// games pass true.
@@ -99,6 +106,7 @@ class GameServices {
     required String gameId,
     required bool ownSettings,
     AdConfig? adConfig,
+    String? removeAdsProductId,
     Map<FeedbackEvent, String> feedbackSounds = GameFeedback.defaultSounds,
   }) async {
     final store = await SharedPreferencesStore.create();
@@ -106,9 +114,10 @@ class GameServices {
       gameId: gameId,
       store: store,
       ads: createAdService(adConfig),
-      purchases: FakePurchaseService(
+      purchases: createPurchaseService(
         store,
-        storageKey: purchasesKeyFor(gameId, ownSettings: ownSettings),
+        fakeStorageKey: purchasesKeyFor(gameId, ownSettings: ownSettings),
+        removeAdsProductId: removeAdsProductId,
       ),
       sounds: AudioplayersSoundPlayer(),
       ownSettings: ownSettings,
@@ -138,6 +147,7 @@ class GameServices {
       ),
       haptics: RecordingHaptics(),
       sounds: RecordingSoundPlayer(),
+      links: RecordingLinkOpener(),
       ownSettings: ownSettings,
       feedbackSounds: feedbackSounds,
     );
@@ -147,6 +157,9 @@ class GameServices {
   final KeyValueStore store;
   final AdService ads;
   final PurchaseService purchases;
+
+  /// Opens web pages (the privacy policy, the support page).
+  final LinkOpener links;
   final SettingsController settings;
   final StatsRepository stats;
   final StreakTracker streak;
@@ -165,8 +178,11 @@ class GameServices {
 
   Future<void> initialize() async {
     await purchases.initialize();
-    // Returns at once; consent and ad loading carry on in the background.
-    await ads.initialize();
+    // A player who paid to remove ads gets no ad software at all: no
+    // consent form, no tracking question, nothing sent to the ad network.
+    // (Otherwise this returns at once; consent and ad loading carry on in
+    // the background.)
+    if (!purchases.adsRemoved) await ads.initialize();
     // Players who already had a streak before rewards existed get the
     // milestones they passed.
     await rewards.catchUp();

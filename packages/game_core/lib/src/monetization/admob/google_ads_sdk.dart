@@ -6,6 +6,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ad_service.dart';
+import 'app_on_screen.dart';
 import 'ads_sdk.dart';
 
 /// The real thing: Google's Mobile Ads SDK (AdMob), its consent service
@@ -89,8 +90,9 @@ class GoogleAdsSdk implements AdsSdk {
     try {
       var status = await AppTrackingTransparency.trackingAuthorizationStatus;
       if (status == TrackingStatus.notDetermined) {
-        // Apple only shows the prompt once the app is on screen.
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        // Apple only shows the prompt to an app that is on screen and
+        // active. Asked during launch, iOS shows nothing at all.
+        await whenAppIsOnScreen();
         status = await AppTrackingTransparency.requestTrackingAuthorization();
       }
       return status == TrackingStatus.authorized ||
