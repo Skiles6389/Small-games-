@@ -9,6 +9,15 @@
 # Sudoku stays at the address it has always had. Each further game gets a
 # folder of its own next to it.
 #
+# It also publishes the pages the App Store needs for Sudoku:
+#
+#   Privacy policy:  https://<owner>.github.io/<repo>/sudoku/privacy/
+#   Support:         https://<owner>.github.io/<repo>/sudoku/support/
+#
+# Those are plain pages kept in apps/sudoku/store/site/ (written by
+# apps/sudoku/tool/apply_store_config.dart). Their addresses are in the
+# app and in App Store Connect, so they must not move.
+#
 # One-time setup by the repo owner: Settings -> Pages -> Build and deployment
 # -> Source: "GitHub Actions".
 name: Deploy playtest to GitHub Pages
@@ -62,8 +71,12 @@ jobs:
           mkdir site
           cp -r apps/sudoku/build/web/. site/
           cp -r apps/minesweeper/build/web site/minesweeper
+          # Sudoku's privacy policy and support page, for the App Store.
+          cp -r apps/sudoku/store/site site/sudoku
           test -f site/index.html
           test -f site/minesweeper/index.html
+          test -f site/sudoku/privacy/index.html
+          test -f site/sudoku/support/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/">' site/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/minesweeper/">' site/minesweeper/index.html
       - uses: actions/configure-pages@v6
