@@ -21,3 +21,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # The rain that plays behind the game. It lives in game_core (see
+    # GameSounds.rain there), which leaves it to each game to take it.
+    - packages/game_core/ambience/rain.wav

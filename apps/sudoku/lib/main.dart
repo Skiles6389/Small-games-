@@ -23,6 +23,10 @@ Future<void> main() async {
     // iPhones sell "Remove Ads" through the App Store. (Until the product
     // exists there, the button says it is not available yet.)
     removeAdsProductId: StoreConfig.removeAdsProductId,
+    // Sudoku's own look is the rainy one, with soft rain to listen to.
+    // The family's other themes stay on offer.
+    themes: sudokuThemes,
+    ambienceSound: sudokuAmbience,
   );
   // The studio's logo, decoded now so that the first frame can draw it:
   // the phone's own launch screen shows the same logo in the same place.

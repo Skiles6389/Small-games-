@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/difficulty.dart';
 import '../game/game_controller.dart';
+import '../widgets/sudoku_mark.dart';
 import 'navigation.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
@@ -52,8 +53,8 @@ class HomeScreen extends StatelessWidget {
     return GameHomeScreen(
       clock: clock,
       title: 'Sudoku',
-      tagline: 'A calm place for numbers',
-      logo: const _Logo(),
+      tagline: 'Numbers for a rainy day',
+      logo: const SudokuMark(),
       statsBuilder: (_) => StatsScreen(clock: clock),
       settingsBuilder: (_) => const SettingsScreen(),
       dailyInProgressSeconds: (context, today) => GameController.peekDailyGame(
@@ -76,35 +77,6 @@ class HomeScreen extends StatelessWidget {
         if (c != null) await openGame(context, Future.value(c));
       },
       onNewGame: _newGame,
-    );
-  }
-}
-
-class _Logo extends StatelessWidget {
-  const _Logo();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = CalmColors.of(context);
-    // A tiny 3x3 board with one highlighted cell.
-    return SizedBox(
-      width: 72,
-      height: 72,
-      child: GridView.count(
-        crossAxisCount: 3,
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
-        physics: const NeverScrollableScrollPhysics(),
-        children: List.generate(9, (i) {
-          final lit = i == 4;
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              color: lit ? colors.accent : colors.surfaceHigh,
-              borderRadius: BorderRadius.circular(5),
-            ),
-          );
-        }),
-      ),
     );
   }
 }

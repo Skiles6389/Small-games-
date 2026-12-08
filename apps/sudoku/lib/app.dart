@@ -4,6 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/home_screen.dart';
 import 'screens/tutorial.dart';
 
+/// The looks Sudoku offers. Its own, the rainy one, comes first: that is
+/// the one every player starts with.
+const sudokuThemes = CalmThemes.rainy;
+
+/// The quiet sound behind the game: soft rain. (Settings has a switch for
+/// it.)
+const sudokuAmbience = AmbienceSound.rain;
+
 /// Sudoku inside the shared app shell (theme, larger text, first-run
 /// tutorial).
 class SudokuApp extends StatelessWidget {

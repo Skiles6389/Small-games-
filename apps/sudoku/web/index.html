@@ -8,14 +8,14 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
-  <meta name="description" content="Calm, dark-mode Sudoku.">
+  <meta name="description" content="Calm Sudoku for a rainy day.">
 
   <!--
     Lay the app out edge to edge on phones (notches, home indicator). The app
     keeps its content clear of them with SafeArea.
   -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0D1626">
+  <meta name="theme-color" content="#26313C">
   <meta name="color-scheme" content="dark">
 
   <!-- Add to Home Screen (iOS + Android) -->
@@ -33,7 +33,7 @@
     html, body {
       margin: 0;
       height: 100%;
-      background: #0D1626;
+      background: #26313C;
       overscroll-behavior: none;
     }
     #splash {
@@ -45,8 +45,8 @@
       align-items: center;
       justify-content: center;
       gap: 20px;
-      background: #0D1626;
-      color: #8D9AB4;
+      background: #26313C;
+      color: #A9B6C3;
       font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       transition: opacity 300ms ease-out;
     }
@@ -60,10 +60,10 @@
       width: 20px;
       height: 20px;
       border-radius: 5px;
-      background: #1C2B45;
+      background: #19212A;
     }
     #splash .grid span.lit {
-      background: #7FCFC4;
+      background: #8CCBF2;
       animation: breathe 1.6s ease-in-out infinite;
     }
     @keyframes breathe { 50% { opacity: 0.45; } }

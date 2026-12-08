@@ -5,10 +5,11 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sudoku/ad_config.dart';
 import 'package:sudoku/app.dart';
-import 'package:sudoku/engine/sudoku_generator.dart';
 import 'package:sudoku/store_config.dart';
 
 import '../tool/apply_store_config.dart' as tool;
+
+import 'sudoku_services.dart';
 
 /// Who publishes the game is set in `lib/store_config.dart`. Xcode,
 /// Android and the web pages read it from other files, which
@@ -400,7 +401,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 844) * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final services = GameServices.inMemory(gameId: SudokuGenerator.gameId);
+      final services = sudokuServices();
       await services.settings.setTutorialSeen(true);
       await tester.pumpWidget(SudokuApp(services: services));
       await tester.pumpAndSettle();
@@ -435,7 +436,7 @@ void main() {
       tester.view.physicalSize = const Size(390, 844) * 3;
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final services = GameServices.inMemory(gameId: SudokuGenerator.gameId);
+      final services = sudokuServices();
       await services.settings.setTutorialSeen(true);
       // As lib/main.dart starts it.
       expect(

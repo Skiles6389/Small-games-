@@ -5,6 +5,8 @@ import 'package:sudoku/app.dart';
 import 'package:sudoku/engine/difficulty.dart';
 import 'package:sudoku/game/game_controller.dart';
 
+import 'sudoku_services.dart';
+
 final today = DateTime(2026, 11, 24, 10);
 
 void usePhoneScreen(WidgetTester tester) {
@@ -15,7 +17,7 @@ void usePhoneScreen(WidgetTester tester) {
 
 /// Services for a player who has already seen the first-run tutorial.
 Future<GameServices> returningPlayer({KeyValueStore? store}) async {
-  final services = GameServices.inMemory(gameId: 'sudoku', store: store);
+  final services = sudokuServices(store: store);
   await services.settings.setTutorialSeen(true);
   return services;
 }
@@ -321,7 +323,7 @@ void main() {
       await tester.pumpWidget(
         SudokuApp(services: services, clock: () => today),
       );
-      expect(appColors(tester), CalmColors.calm);
+      expect(appColors(tester), CalmColors.rain, reason: "the game's own look");
 
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
@@ -353,8 +355,8 @@ void main() {
         find.text('Dusk unlocks with a 21-day daily streak.'),
         findsOneWidget,
       );
-      expect(appColors(tester), CalmColors.calm);
-      expect(services.settings.themeId, 'midnight');
+      expect(appColors(tester), CalmColors.rain);
+      expect(services.settings.themeId, isNull, reason: 'nothing was picked');
 
       // Unlocked: the whole app changes color.
       await tester.tap(tile('forest'));
@@ -364,6 +366,13 @@ void main() {
         Theme.of(tester.element(find.text('Settings'))).scaffoldBackgroundColor,
         CalmColors.forest.background,
       );
+
+      // The look the family's games used to start with is still there.
+      await tester.tap(tile('midnight'));
+      await tester.pumpAndSettle();
+      expect(appColors(tester), CalmColors.calm);
+      await tester.tap(tile('forest'));
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(appColors(tester), CalmColors.forest);
@@ -426,7 +435,7 @@ void main() {
       await tester.pumpWidget(
         SudokuApp(services: services, clock: () => today),
       );
-      expect(appColors(tester), CalmColors.calm);
+      expect(appColors(tester), CalmColors.rain);
     });
   });
 
@@ -474,7 +483,7 @@ void main() {
     }
 
     test('a daily win reports the streak and its reward, once', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       await giveStreak(services, 2);
 
       final first = await GameController.daily(services, today);
@@ -496,7 +505,7 @@ void main() {
     });
 
     test('a puzzle finished after midnight counts for its own date', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       // Started late on Nov 23 and still open when Nov 24 arrives.
       final late = await GameController.daily(
         services,
@@ -518,7 +527,7 @@ void main() {
     });
 
     test('ordinary games never touch the streak or rewards', () async {
-      final services = GameServices.inMemory(gameId: 'sudoku');
+      final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
