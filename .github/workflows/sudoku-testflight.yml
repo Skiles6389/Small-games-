@@ -30,10 +30,6 @@
 name: Sudoku to TestFlight
 
 on:
-  # TEMPORARY, for this pull request only: run on it once, to see the
-  # workflow end cleanly when the secrets are missing. Removed again
-  # before the pull request is ready.
-  pull_request:
   workflow_dispatch:
     inputs:
       build_number:
@@ -61,80 +57,6 @@ env:
   APP_DIR: apps/sudoku
 
 jobs:
-  # TEMPORARY, for this pull request only: start the app in an iPhone
-  # simulator and take pictures of what it shows, to see that the iPhone
-  # build really opens (nobody here has a Mac or an iPhone to try it on).
-  simulator:
-    name: TEMPORARY - open the app in an iPhone simulator
-    if: github.event_name == 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.50.x
-          cache: true
-      - run: flutter pub get
-      - name: Build for the simulator
-        working-directory: apps/sudoku
-        run: flutter build ios --simulator --debug
-      - name: Open it and take pictures
-        run: |
-          mkdir -p shots
-          device=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          devices = [d for runtime, ds in json.load(sys.stdin)['devices'].items() if 'iOS' in runtime for d in ds]
-          for want in ('iPhone 17 Pro Max', 'iPhone 16 Pro Max', 'iPhone 17', 'iPhone 16', 'iPhone'):
-              match = [d for d in devices if d['name'].startswith(want)]
-              if match:
-                  print(match[-1]['udid']); break
-          ")
-          echo "device: $device"
-          xcrun simctl list devices available | grep "$device" || true
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b
-          app=apps/sudoku/build/ios/iphonesimulator/Runner.app
-          id=com.cngproductions.sudoku
-          # Saved data for a fresh install: the tutorial already seen, and
-          # (first time only) ads removed, so nothing covers the opening.
-          prepare() {
-            xcrun simctl uninstall "$device" "$id" 2>/dev/null || true
-            xcrun simctl install "$device" "$app"
-            prefs="$(xcrun simctl get_app_container "$device" "$id" data)/Library/Preferences"
-            mkdir -p "$prefs"
-            defaults write "$prefs/$id" flutter.settings -string '{"tutorialSeen":true}'
-            if [ "$1" = "no-ads" ]; then
-              defaults write "$prefs/$id" flutter.purchases.removeAds.store -string true
-            fi
-            defaults read "$prefs/$id" || true
-          }
-          run() { # name, seconds
-            xcrun simctl io "$device" recordVideo --codec h264 --force "shots/$1.mov" &
-            recorder=$!
-            sleep 3
-            xcrun simctl launch "$device" "$id"
-            sleep "$2"
-            xcrun simctl io "$device" screenshot "shots/$1-end.png" || true
-            kill -INT "$recorder"; wait "$recorder" || true
-            echo "--- $1: is it still running?"
-            xcrun simctl spawn "$device" launchctl list | grep -i sudoku || echo "NOT RUNNING"
-            xcrun simctl terminate "$device" "$id" || true
-          }
-          prepare no-ads
-          run opening 12
-          prepare with-ads
-          run with-ads 40
-          echo "--- what it logged"
-          xcrun simctl spawn "$device" log show --last 3m --style compact --predicate 'process == "Runner"' 2>/dev/null | grep -iE "flutter|GAD|UMP|consent|ATTracking|purchase|storekit|fatal|crash|exception" | tail -40 || true
-          ls -la shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: simulator-pictures
-          path: shots
-
   secrets:
     name: Check the secrets
     runs-on: ubuntu-latest
