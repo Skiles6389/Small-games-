@@ -189,7 +189,7 @@ jobs:
       - name: Write Flutter release configs (version and build number)
         working-directory: ${{ env.APP_DIR }}
         run: >
-          flutter build ios --config-only --release
+          flutter build ios --config-only --release --no-codesign
           --build-number "${{ steps.app.outputs.build }}"
 
       - name: Point automatic signing at the team
