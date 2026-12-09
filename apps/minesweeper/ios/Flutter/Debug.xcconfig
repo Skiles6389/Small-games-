@@ -1,1 +1,4 @@
 #include "Generated.xcconfig"
+#include "Store.xcconfig"
+// Optional: written by the TestFlight workflow for this run.
+#include? "Signing.xcconfig"

@@ -1,1 +1,5 @@
 #include "Generated.xcconfig"
+#include "Store.xcconfig"
+// Optional: DEVELOPMENT_TEAM / CODE_SIGN_STYLE, written by the TestFlight
+// workflow when it archives with Apple's cloud signing. Missing locally.
+#include? "Signing.xcconfig"

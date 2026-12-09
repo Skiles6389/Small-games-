@@ -18,9 +18,10 @@
 //
 //  A test (test/branding_test.dart) fails if any of them is left behind.
 //
-//  The folder (apps/minesweeper), the package name and the app ids
-//  (com.smallgames.minesweeper) deliberately do not contain the title, so
-//  they never need to change.
+//  The folder (apps/minesweeper) and the Android package id
+//  (com.smallgames.minesweeper) deliberately do not contain the title.
+//  The iOS bundle id for App Store / TestFlight is
+//  com.cngproductions.minefield (see lib/store_config.dart).
 // ============================================================================
 
 /// The short name: the home screen title and the name under the app icon.

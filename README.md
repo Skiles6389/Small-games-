@@ -198,8 +198,11 @@ up in `build/app/outputs/flutter-apk/app-release.apk`.
 
 ### iPhone without a Mac (TestFlight)
 
-Sudoku can be built in the cloud and installed through Apple's TestFlight
-app: see [Sudoku: getting it into the App Store](#sudoku-getting-it-into-the-app-store).
+Sudoku and Minefield can be built in the cloud and installed through
+Apple's TestFlight app: see
+[Sudoku: getting it into the App Store](#sudoku-getting-it-into-the-app-store)
+and
+[Minefield: getting it into TestFlight](#minefield-getting-it-into-testflight).
 
 ### iPhone (needs a Mac)
 
@@ -1018,6 +1021,38 @@ studio name, CnG Productions, is separate and stays.
 - **An `app-ads.txt` file** (step 7 of the ads list). It has to be at the
   top of a web site, and GitHub Pages puts this site in a sub-folder. Ads
   work without it; AdMob only nags.
+
+## Minefield: getting it into TestFlight
+
+Mirrors the Sudoku pipeline. Shared Apple team secrets; separate bundle id
+and App Store Connect app.
+
+### What is set up
+
+| What | Where |
+| --- | --- |
+| Bundle id `com.cngproductions.minefield`, display name `Minefield`, version `1.0.0` | `apps/minesweeper/lib/store_config.dart`, `pubspec.yaml`, `ios/` |
+| Manual App Store signing for archives (Runner has no target-level Automatic style; `Signing.xcconfig` sets Manual on the TestFlight run) | Same pattern as Sudoku |
+| Export compliance `ITSAppUsesNonExemptEncryption=false`, AdMob test app id, tracking / SKAdNetwork | `ios/Runner/Info.plist` + `ios/Flutter/Store.xcconfig` |
+| App icons | Existing set under `ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
+| Workflow | `.github/workflows/minesweeper-testflight.yml` (`macos-15-intel`, Xcode 26.3) |
+| Profile name | `MinefieldAppStore` (created/reused via ASC API; bundle id registered by the helpers if missing) |
+
+Uses the **same five secrets** as Sudoku (`ASC_*`, `IOS_DIST_P12_*`). Do not mint another distribution certificate.
+
+### What Chris still does in App Store Connect
+
+1. **Create the app record** (the workflow registers the bundle id and
+   profile, but not the Connect *app*): Apps → **+** → New App → iOS,
+   name e.g. `Minefield: Naval Sweep`, bundle id
+   `com.cngproductions.minefield`, SKU e.g. `cng-minefield-ios`.
+2. Run **Actions → Minefield to TestFlight → Run workflow** (upload on).
+3. Wait for processing, then add yourself as an internal tester.
+4. Before App Review: real AdMob ids, contact email in `store_config.dart`,
+   listing / privacy / screenshots (Sudoku's fuller checklist is the
+   template).
+
+Android package id remains `com.smallgames.minesweeper` for now.
 
 ## Adding the next game
 
