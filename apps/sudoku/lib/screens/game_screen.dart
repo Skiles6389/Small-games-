@@ -61,10 +61,6 @@ class _GameScreenState extends State<GameScreen>
   /// panel).
   String? _extraLifeNote;
 
-  /// True after the player taps a cell this visit. Auto notes needs a real
-  /// pick so it does not fill the silent default center cell's box.
-  bool _userPickedCell = false;
-
   @override
   void initState() {
     super.initState();
@@ -72,11 +68,6 @@ class _GameScreenState extends State<GameScreen>
     _c.addListener(_onChanged);
     _c.selected ??= 40;
     _c.resumeTimer();
-  }
-
-  void _selectCell(int index) {
-    _userPickedCell = true;
-    _c.select(index);
   }
 
   @override
@@ -159,25 +150,26 @@ class _GameScreenState extends State<GameScreen>
     _showHintDenied(messenger, result);
   }
 
-  /// One-shot auto-notes for the selected cell's 3×3 box: confirm, then
-  /// spend the same hint budget as Hint.
+  /// One-shot auto-notes for four random empty cells: confirm, then spend
+  /// the same hint budget as Hint.
   Future<void> _autoNotes() async {
     if (_busy || _c.isPaused || _c.isSolved || _c.isFailed) return;
     final messenger = ScaffoldMessenger.of(context);
-    if (!_userPickedCell || _c.selected == null) {
+    if (!_c.canAutoFillNotes) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Select a cell first.')));
+        ..showSnackBar(
+          const SnackBar(content: Text('No empty squares need notes.')),
+        );
       return;
     }
-    if (!_c.canAutoFillNotes) return;
     final services = GameServices.of(context);
     _busy = true;
     _c.pauseTimer();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Fill notes for this box?'),
+        title: const Text('Fill notes in 4 random squares?'),
         content: const Text('Uses 1 hint.'),
         actions: [
           TextButton(
@@ -204,7 +196,13 @@ class _GameScreenState extends State<GameScreen>
     if (!mounted) return;
     _c.resumeTimer();
     if (result.earned) {
-      _c.autoFillNotes();
+      if (!_c.autoFillNotes()) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('No empty squares need notes.')),
+          );
+      }
       return;
     }
     _showHintDenied(messenger, result);
@@ -446,7 +444,7 @@ class _GameScreenState extends State<GameScreen>
                             Positioned.fill(
                               child: SudokuBoard(
                                 controller: _c,
-                                onCellTap: _selectCell,
+                                onCellTap: _c.select,
                                 wave: _celebrating ? _wave : null,
                               ),
                             ),

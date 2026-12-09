@@ -160,33 +160,47 @@ class SudokuGame {
     return true;
   }
 
-  /// Cells in the 3×3 box that contains [cell].
-  List<int> boxCells(int cell) =>
-      SudokuSolver.units[18 + SudokuSolver.boxOf(cell)];
+  /// How many empty cells one Auto notes use fills.
+  static const autoNotesCount = 4;
 
-  /// True when the 3×3 box around [cell] still has notes to fill.
-  bool canAutoFillNotes(int cell) {
-    for (final i in boxCells(cell)) {
+  /// True when at least one empty cell still needs notes filled in.
+  bool get canAutoFillNotes {
+    for (var i = 0; i < 81; i++) {
       if (values[i] != 0) continue;
       if (notes[i] != SudokuSolver.candidatesMask(values, i)) return true;
     }
     return false;
   }
 
-  /// Pencils in every possible digit for empty cells in the 3×3 box that
-  /// contains [cell], replacing notes already there. One undo takes the
-  /// whole box fill back. Returns false if nothing changed. Does not touch
-  /// [hintsUsed]; the controller records the hint spend after payment.
-  bool autoFillNotes(int cell) {
-    final changes = <_CellSnapshot>[];
-    for (final i in boxCells(cell)) {
+  /// Pencils candidates into up to [autoNotesCount] random empty cells,
+  /// preferring cells with no notes yet. One undo takes the whole fill
+  /// back. Returns false if nothing changed. Does not touch [hintsUsed];
+  /// the controller records the hint spend after payment.
+  bool autoFillNotes({math.Random? random}) {
+    final preferred = <int>[];
+    final other = <int>[];
+    for (var i = 0; i < 81; i++) {
       if (values[i] != 0) continue;
       final candidates = SudokuSolver.candidatesMask(values, i);
       if (notes[i] == candidates) continue;
-      changes.add(_snapshot(i));
-      notes[i] = candidates;
+      (notes[i] == 0 ? preferred : other).add(i);
     }
-    if (changes.isEmpty) return false;
+    if (preferred.isEmpty && other.isEmpty) return false;
+
+    final rng = random ?? math.Random();
+    preferred.shuffle(rng);
+    other.shuffle(rng);
+    final picks = <int>[
+      ...preferred.take(autoNotesCount),
+      if (preferred.length < autoNotesCount)
+        ...other.take(autoNotesCount - preferred.length),
+    ];
+
+    final changes = <_CellSnapshot>[];
+    for (final i in picks) {
+      changes.add(_snapshot(i));
+      notes[i] = SudokuSolver.candidatesMask(values, i);
+    }
     _history.add(changes);
     return true;
   }
