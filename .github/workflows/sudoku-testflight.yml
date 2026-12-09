@@ -3,30 +3,29 @@
 # It only ever runs when someone starts it by hand:
 #   GitHub → Actions → "Sudoku to TestFlight" → Run workflow.
 #
-# It needs three repository secrets (Settings → Secrets and variables →
-# Actions → New repository secret), all from ONE App Store Connect API key
-# (App Store Connect → Users and Access → Integrations → App Store Connect
-# API → Team Keys → +, with the role "Admin"):
+# Repository secrets (Settings → Secrets and variables → Actions):
 #
-#   ASC_KEY_ID      the Key ID shown next to the key (10 letters/digits)
-#   ASC_ISSUER_ID   the Issuer ID shown above the list of keys
-#   ASC_KEY_P8      the whole text of the downloaded AuthKey_XXXX.p8 file,
-#                   including the BEGIN and END lines
+#   ASC_KEY_ID              App Store Connect API key id (Admin role)
+#   ASC_ISSUER_ID           Issuer id for that key
+#   ASC_KEY_P8              Full text of AuthKey_XXXX.p8
+#   IOS_DIST_P12_BASE64     Base64 of an Apple Distribution .p12 (one-time)
+#   IOS_DIST_P12_PASSWORD   Password of that .p12
 #
-# Without all three it stops straight away, in a few seconds and without
-# an error, and says which are missing.
+# Without all five it stops straight away, without an error, and says which
+# are missing. How to make the .p12 once:
+#   apps/sudoku/tool/testflight/README.md
+#   (python3 create_distribution_cert.py — works on Linux)
 #
-# How the signing works (there is no certificate to create or store):
-# the app is built unsigned, and Xcode signs it at export time with a
-# distribution certificate that Apple keeps for the team ("cloud
-# signing"). The API key lets Xcode ask for that; this is why the key
-# needs the Admin role. Signing while building instead would make a new
-# development certificate on every run, until Apple's limit is reached.
+# Signing is manual App Store distribution only (no registered devices
+# needed). Automatic signing at archive time asks for an iOS Development
+# profile, which Apple will not create when the team has zero devices.
+# Each run: import the .p12 into a temporary keychain, create or reuse an
+# App Store provisioning profile via the API, archive and export with
+# CODE_SIGN_STYLE=Manual on the Runner target only (Signing.xcconfig —
+# never as xcodebuild xcargs, so SwiftPM resource bundles are untouched).
 #
-# Before the first run, in the Apple Developer account and App Store
-# Connect (see the README, "Sudoku: getting it into the App Store"):
-# the bundle id must be registered, and the app must exist in App Store
-# Connect.
+# Before the first run: register the bundle id and create the app in App
+# Store Connect (README, "Sudoku: getting it into the App Store").
 name: Sudoku to TestFlight
 
 on:
@@ -64,19 +63,23 @@ jobs:
       ready: ${{ steps.check.outputs.ready }}
     steps:
       - id: check
-        name: Are the three App Store Connect secrets set?
+        name: Are the App Store Connect and distribution-cert secrets set?
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
         run: |
           missing=""
           [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
           [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
           [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8"
+          [ -n "$IOS_DIST_P12_BASE64" ] || missing="$missing IOS_DIST_P12_BASE64"
+          [ -n "$IOS_DIST_P12_PASSWORD" ] || missing="$missing IOS_DIST_P12_PASSWORD"
           if [ -z "$missing" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "All three secrets are set."
+            echo "All five secrets are set."
             exit 0
           fi
           echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -84,32 +87,34 @@ jobs:
           {
             echo "### Nothing was built"
             echo
-            echo "This workflow needs three repository secrets, and these are not set:"
+            echo "This workflow needs five repository secrets, and these are not set:"
             echo
             for name in $missing; do echo "- \`$name\`"; done
             echo
-            echo "Add them under **Settings → Secrets and variables → Actions → New repository secret**, then run the workflow again."
-            echo
-            echo "| Secret | What to paste |"
-            echo "| --- | --- |"
-            echo "| \`ASC_KEY_ID\` | The Key ID of an App Store Connect API key with the Admin role |"
-            echo "| \`ASC_ISSUER_ID\` | The Issuer ID shown above the list of keys |"
-            echo "| \`ASC_KEY_P8\` | The whole text of the key's \`.p8\` file |"
-            echo
-            echo "The README has the steps: *Sudoku: getting it into the App Store*."
+            echo "Add them under **Settings → Secrets and variables → Actions**."
+            echo "How to make the distribution \`.p12\` once: \`apps/sudoku/tool/testflight/README.md\`."
           } >> "$GITHUB_STEP_SUMMARY"
 
   testflight:
     name: Build, sign and upload
     needs: secrets
     if: needs.secrets.outputs.ready == 'true'
-    runs-on: macos-latest
+    # Intel image: macos-latest (arm64) has been canceling on capacity.
+    # Pin Xcode 26.3 — macos-15 defaults to 16.4, which App Store Connect
+    # rejects (needs the iOS 26 SDK).
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.3 (App Store Connect needs the iOS 26 SDK)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
 
       - name: Read the app's id and version
         id: app
@@ -127,8 +132,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Sudoku $version ($build), $bundle_id"
-          # Things that are fine for a TestFlight build, but not for the
-          # App Store.
           if grep -q "ca-app-pub-3940256099942544" lib/store_config.dart lib/ad_config.dart; then
             echo "::warning title=Test ads::The AdMob ids are still Google's test ids. This build shows test ads and earns nothing. Put the real ids in before sending the app for review."
           fi
@@ -136,7 +139,7 @@ jobs:
             echo "::warning title=Placeholder email::The contact address on the privacy and support pages is still the placeholder. Put a real one in before sending the app for review."
           fi
 
-      - name: Put the API key where Xcode can read it
+      - name: Put the API key where the tools can read it
         id: key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -145,7 +148,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           key="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
           printf '%s\n' "$ASC_KEY_P8" > "$key"
-          # (If the file was pasted as base64 instead of as text, undo that.)
           if ! grep -q "BEGIN PRIVATE KEY" "$key"; then
             printf '%s' "$ASC_KEY_P8" | tr -d ' \n\r' | base64 --decode > "$key" 2>/dev/null || true
           fi
@@ -160,13 +162,8 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         env:
           ASC_KEY_PATH: ${{ steps.key.outputs.path }}
-          # Optional: a repository VARIABLE named APPLE_TEAM_ID overrides
-          # the lookup (the Team ID from developer.apple.com → Membership).
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: |
-          # Asks App Store Connect who owns the bundle id. That also proves
-          # the key works and the bundle id is registered, before the long
-          # build.
           found=$(python3 tool/testflight/asc_team_id.py "${{ steps.app.outputs.bundle_id }}")
           team="${APPLE_TEAM_ID:-$found}"
           case "$team" in
@@ -176,6 +173,55 @@ jobs:
           echo "id=$team" >> "$GITHUB_OUTPUT"
           echo "Team $team"
 
+      - name: Import the distribution certificate and App Store profile
+        id: signing
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          ASC_KEY_PATH: ${{ steps.key.outputs.path }}
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          p12="$RUNNER_TEMP/asc/dist.p12"
+          printf '%s' "$IOS_DIST_P12_BASE64" | tr -d ' \n\r' | base64 --decode > "$p12"
+          if ! openssl pkcs12 -in "$p12" -passin "pass:$IOS_DIST_P12_PASSWORD" -noout 2>/dev/null; then
+            echo "::error::IOS_DIST_P12_BASE64 / IOS_DIST_P12_PASSWORD do not form a readable .p12."
+            exit 1
+          fi
+
+          # Temporary keychain so the private key never lands in the login keychain.
+          KEYCHAIN="$RUNNER_TEMP/asc/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$p12" -k "$KEYCHAIN" -P "$IOS_DIST_P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
+            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed 's/"//g')
+
+          profiles_dir="$RUNNER_TEMP/asc/profiles"
+          mkdir -p "$profiles_dir"
+          eval "$(python3 tool/testflight/prepare_app_store_signing.py \
+            "${{ steps.app.outputs.bundle_id }}" \
+            "$p12" \
+            "$IOS_DIST_P12_PASSWORD" \
+            "$profiles_dir")"
+          [ -n "$profile_name" ] && [ -f "$profile_path" ] || {
+            echo "::error::prepare_app_store_signing.py did not print a profile"
+            exit 1
+          }
+
+          # Where Xcode looks for installed provisioning profiles.
+          dest="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$dest"
+          cp "$profile_path" "$dest/"
+
+          echo "profile_name=$profile_name" >> "$GITHUB_OUTPUT"
+          echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
+          echo "Installed profile '$profile_name' (cert $certificate_id)"
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -184,11 +230,37 @@ jobs:
       - run: flutter pub get
       - run: xcodebuild -version
 
-      - name: Build the app (unsigned)
+      - name: Write Flutter release configs (version and build number)
         working-directory: ${{ env.APP_DIR }}
         run: >
-          flutter build ipa --release --no-codesign
+          flutter build ios --config-only --release --no-codesign
           --build-number "${{ steps.app.outputs.build }}"
+
+      - name: Point Runner at manual App Store signing
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          # Optional include from ios/Flutter/{Debug,Release}.xcconfig.
+          # Runner-only: do not pass these as xcodebuild arguments (SwiftPM).
+          cat > ios/Flutter/Signing.xcconfig <<EOF
+          // Written by the TestFlight workflow for this run. Do not edit.
+          DEVELOPMENT_TEAM=${{ steps.team.outputs.id }}
+          CODE_SIGN_STYLE=Manual
+          CODE_SIGN_IDENTITY=Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER=${{ steps.signing.outputs.profile_name }}
+          EOF
+          sed -i '' 's/^[[:space:]]*//' ios/Flutter/Signing.xcconfig
+          cat ios/Flutter/Signing.xcconfig
+
+      - name: Archive with Apple Distribution (manual)
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/ios/archive/Runner.xcarchive" \
+            archive
 
       - name: Check what was built
         working-directory: ${{ env.APP_DIR }}
@@ -199,9 +271,11 @@ jobs:
           "${{ steps.app.outputs.version }}"
           "${{ steps.app.outputs.build }}"
 
-      - name: Sign, and upload to TestFlight (unless this is a rehearsal)
+      - name: Export, and upload to TestFlight (unless this is a rehearsal)
         working-directory: ${{ env.APP_DIR }}
         run: |
+          bundle_id="${{ steps.app.outputs.bundle_id }}"
+          profile_name="${{ steps.signing.outputs.profile_name }}"
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -214,15 +288,24 @@ jobs:
             <key>teamID</key>
             <string>${{ steps.team.outputs.id }}</string>
             <key>signingStyle</key>
-            <string>automatic</string>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${bundle_id}</key>
+              <string>${profile_name}</string>
+            </dict>
             <key>manageAppVersionAndBuildNumber</key>
             <false/>
             <key>uploadSymbols</key>
-            <true/>
+            <false/>
           </dict>
           </plist>
           PLIST
+          sed -i '' 's/^[[:space:]]*//' "$RUNNER_TEMP/ExportOptions.plist"
           plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
+          # Auth key still helps the upload talk to App Store Connect.
           xcodebuild -exportArchive \
             -archivePath build/ios/archive/Runner.xcarchive \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
@@ -248,6 +331,12 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Remove the API key from the runner
+      - name: Remove signing material from the runner
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export"
+        run: |
+          if [ -n "${{ steps.signing.outputs.keychain }}" ]; then
+            security delete-keychain "${{ steps.signing.outputs.keychain }}" 2>/dev/null || true
+          fi
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export" \
+            "${{ env.APP_DIR }}/ios/Flutter/Signing.xcconfig" \
+            "$HOME/Library/MobileDevice/Provisioning Profiles"

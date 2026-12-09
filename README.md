@@ -898,11 +898,11 @@ TestFlight; the rest is for the App Store itself.
    one from step 1; SKU: `cng-sudoku-ios`; full access.
 3. **Make an API key for the workflow.** App Store Connect → *Users and
    Access* → *Integrations* → *App Store Connect API* → *Team Keys* → **+**.
-   Name: `GitHub`. Access: **Admin** (signing in the cloud needs it).
-   Download the `.p8` file (Apple lets you download it once) and note the
-   **Key ID** next to the key and the **Issuer ID** above the list.
-4. **Give GitHub the key.** In this repository: *Settings* → *Secrets and
-   variables* → *Actions* → *New repository secret*, three times:
+   Name: `GitHub`. Access: **Admin**. Download the `.p8` file (Apple lets
+   you download it once) and note the **Key ID** next to the key and the
+   **Issuer ID** above the list.
+4. **Give GitHub the API key.** In this repository: *Settings* → *Secrets
+   and variables* → *Actions* → *New repository secret*, three times:
 
    | Secret | What to paste |
    | --- | --- |
@@ -910,65 +910,89 @@ TestFlight; the rest is for the App Store itself.
    | `ASC_ISSUER_ID` | the Issuer ID |
    | `ASC_KEY_P8` | the whole text of the `.p8` file, from `-----BEGIN PRIVATE KEY-----` to `-----END PRIVATE KEY-----` (open it in a text editor) |
 
-5. **Send a build to TestFlight.** GitHub → *Actions* → *Sudoku to
+5. **Make the distribution certificate once** (needed because this team
+   has no registered devices, so automatic Development signing cannot
+   work). On any Linux or Mac with Python 3 and openssl, follow
+   `apps/sudoku/tool/testflight/README.md` (`create_distribution_cert.py`),
+   then add two more secrets:
+
+   | Secret | What to paste |
+   | --- | --- |
+   | `IOS_DIST_P12_BASE64` | base64 of the `.p12` the script wrote |
+   | `IOS_DIST_P12_PASSWORD` | the password you chose for that `.p12` |
+
+6. **Send a build to TestFlight.** GitHub → *Actions* → *Sudoku to
    TestFlight* → *Run workflow*. About a quarter of an hour later Apple
    emails that the build is ready. In App Store Connect → the app →
    *TestFlight*, add yourself under *Internal Testing*, install the
    TestFlight app on the iPhone and try the game. Run the workflow again
    for every new build; each gets the next build number by itself.
-6. **AdMob.** Follow [Ads: what to do before release](#ads-what-to-do-before-release)
+7. **AdMob.** Follow [Ads: what to do before release](#ads-what-to-do-before-release)
    for the iOS app: create the app and its three ad units in AdMob, put the
    ids in, and publish the consent message. Until then the game shows
    Google's test ads, which is fine for TestFlight **but not for review**:
    Apple rejects apps that show test ads.
-7. **A real contact address.** Put it in `apps/sudoku/lib/store_config.dart`
+8. **A real contact address.** Put it in `apps/sudoku/lib/store_config.dart`
    (`contactEmail`) in place of the placeholder. The privacy and support
    pages show it, and Apple wants a way to reach the developer.
-8. **Agreements and tax.** App Store Connect → *Business* (or *Agreements,
+9. **Agreements and tax.** App Store Connect → *Business* (or *Agreements,
    Tax, and Banking*): accept the **Paid Apps** agreement and fill in bank
    and tax details. Without it, in-app purchases do not work, not even in
    testing.
-9. **Create the in-app purchase.** App Store Connect → the app →
-   *Monetization* → *In-App Purchases* → **+**, with the values under
-   "In-app purchase" in `listing.md`. The product id must be exactly
-   `com.cngproductions.sudoku.removeads`. Try it from the TestFlight build
-   (TestFlight purchases cost nothing), and take the screenshot Apple asks
-   for there.
-10. **Fill in the store page**, from `listing.md`: subtitle, promotional
+10. **Create the in-app purchase.** App Store Connect → the app →
+    *Monetization* → *In-App Purchases* → **+**, with the values under
+    "In-app purchase" in `listing.md`. The product id must be exactly
+    `com.cngproductions.sudoku.removeads`. Try it from the TestFlight build
+    (TestFlight purchases cost nothing), and take the screenshot Apple asks
+    for there.
+11. **Fill in the store page**, from `listing.md`: subtitle, promotional
     text, description, keywords, support and privacy URLs, category, age
     rating, App Privacy, copyright, price (free), and the twelve
     screenshots.
-11. **Send it for review**: choose the build, add the in-app purchase to the
+12. **Send it for review**: choose the build, add the in-app purchase to the
     version (the first one has to be reviewed together with the app), paste
     the reviewer notes from `listing.md`, and submit.
 
 ### The TestFlight workflow
 
 `.github/workflows/sudoku-testflight.yml` only runs when started by hand. If
-any of the three secrets is missing it ends in a few seconds, without an
+any of the five secrets is missing it ends in a few seconds, without an
 error, and says which.
 
-It builds the app without signing it, checks that what it built is the app
-the App Store expects (`tool/testflight/check_archive.sh`), and then lets
-Xcode sign and upload it. There is no certificate to create, export or
-store: Xcode signs with a distribution certificate that Apple keeps for the
-team, and the API key lets it ask for that. (Signing while building instead
-would make a new certificate on every run until Apple's limit is reached.)
+It writes the release configs (including the build number), imports an
+Apple Distribution certificate from a `.p12` secret, creates or reuses an
+App Store provisioning profile over the API (no registered devices
+needed), archives and exports with manual signing on the Runner target
+only, then uploads. An unsigned archive (`--no-codesign`) leaves vendor
+frameworks (GoogleMobileAds, UserMessagingPlatform) with an ad-hoc
+signature that App Store Connect rejects (error 90035). Automatic signing
+at archive time is not used: it asks for an iOS Development profile, which
+Apple will not create when the team has zero devices.
+
+**One-time setup for the distribution certificate** (in addition to the
+three API-key secrets): run
+`apps/sudoku/tool/testflight/create_distribution_cert.py` on any Linux or
+Mac box, then set repository secrets `IOS_DIST_P12_BASE64` and
+`IOS_DIST_P12_PASSWORD`. Details: `apps/sudoku/tool/testflight/README.md`.
+Do not create a new distribution certificate on every run — Apple caps
+them, and the private key cannot be downloaded again.
 
 Unticking "Upload to TestFlight" when starting it is a rehearsal: it builds
-and signs, and uploads nothing.
+and signs, and uploads nothing. Each run uses `github.run_number` as the
+build number unless you type a higher one.
 
-**It has not been run with real secrets** (there are none here), so the
-signing and the upload themselves are untested. Everything before them is
-tested: CI builds the same release archive on every pull request and checks
-it, and the workflow's first steps were run by hand. If the first real run
-fails, the step that failed and its message say where; the likely ones:
+CI still builds an unsigned release archive on every pull request only to
+check what is inside it (id, name, version, AdMob id); that path is not
+what gets uploaded. If a TestFlight run fails, the step that failed and its
+message say where; the likely ones:
 
 | Message | Meaning |
 | --- | --- |
-| "did not accept the API key (401)" | The three secrets are not from the same key, or the key was revoked |
+| "did not accept the API key (401)" | The API-key secrets are not from the same key, or the key was revoked |
 | "is not registered in this Apple Developer account" | Step 1 above has not been done |
-| "Cloud signing permission error", or no certificate found, at the signing step | The API key does not have the Admin role |
+| Missing `IOS_DIST_P12_*` | Create the `.p12` once (see `tool/testflight/README.md`) and add the two secrets |
+| "no devices from which to generate a provisioning profile" | The workflow must use manual App Store signing, not automatic Development |
+| "Invalid Signature" / code 90035 naming a `.framework` | The archive was built unsigned; it must be signed during `xcodebuild archive` |
 | An error naming the app or its bundle id at the upload | Step 2 above has not been done |
 | "The bundle version must be higher than the previously uploaded version" | Run it again with a higher build number |
 
