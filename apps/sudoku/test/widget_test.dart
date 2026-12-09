@@ -223,7 +223,7 @@ void main() {
 
     expect(find.text('Easy'), findsOneWidget, reason: 'app bar title');
     expect(find.text('Banner ad placeholder'), findsOneWidget);
-    expect(find.text('AD'), findsOneWidget);
+    expect(find.text('AD'), findsNWidgets(2), reason: 'hint + auto notes');
 
     final empty = GameController.peekSavedGame(services)!.values.indexOf(0);
 
@@ -261,12 +261,33 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('auto notes fills in pencil marks for free', (tester) async {
+  testWidgets('auto notes confirms, spends a hint, then fills pencil marks', (
+    tester,
+  ) async {
     usePhoneScreen(tester);
     final services = await returningPlayer();
     await openSeededGame(tester, services);
 
+    expect(find.text('AD'), findsNWidgets(2), reason: 'hint + auto notes');
+    expect(find.text('1 HINT'), findsNothing);
+
     await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
+    await tester.pumpAndSettle();
+    expect(find.text('Fill all notes?'), findsOneWidget);
+    expect(find.text('Uses 1 hint.'), findsOneWidget);
+
+    // Cancel must not spend a hint or fill notes.
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(GameController.peekSavedGame(services)!.hintsUsed, 0);
+    expect(
+      GameController.peekSavedGame(services)!.notes.every((n) => n == 0),
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('auto-notes-confirm')));
     await tester.pumpAndSettle();
 
     final game = GameController.peekSavedGame(services)!;
@@ -278,7 +299,7 @@ void main() {
           i,
     ].first;
     expect(game.notes[empty], isNot(0));
-    expect(game.hintsUsed, 0);
+    expect(game.hintsUsed, 1, reason: 'counts on the win card like Hint');
     for (var d = 1; d <= 9; d++) {
       expect(
         find.descendant(of: cell(empty), matching: find.text('$d')),
@@ -306,6 +327,11 @@ void main() {
     expect(
       GameController.peekSavedGame(services)!.notes.every((n) => n == 0),
       isTrue,
+    );
+    expect(
+      GameController.peekSavedGame(services)!.hintsUsed,
+      1,
+      reason: 'undo does not refund the hint',
     );
     await closeApp(tester);
   });
@@ -1004,6 +1030,8 @@ void main() {
         // Game: notes, pause, game over.
         await startGame(tester, 'Easy');
         await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('auto-notes-confirm')));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Pause'));
         await tester.pumpAndSettle();

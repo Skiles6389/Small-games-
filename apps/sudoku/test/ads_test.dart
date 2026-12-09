@@ -485,6 +485,43 @@ void main() {
       expect(fakeAds(services).rewardedShown, ['hint', 'hint', 'hint']);
       await closeApp(tester);
     });
+
+    testWidgets('auto notes uses the same video path when out of free hints', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      final services = await player(mistakeLimit: 0);
+      await openGame(tester, services);
+      final autoNotes = find.byKey(const ValueKey('action-auto-notes'));
+
+      fakeAds(services).nextRewardedResult = RewardedAdResult.dismissed;
+      await tester.tap(autoNotes);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('auto-notes-confirm')));
+      await tester.pumpAndSettle();
+      expect(GameController.peekSavedGame(services)!.hintsUsed, 0);
+      expect(
+        GameController.peekSavedGame(services)!.notes.every((n) => n == 0),
+        isTrue,
+      );
+      expect(
+        find.text('No hint this time. The video has to play to the end.'),
+        findsOneWidget,
+      );
+
+      fakeAds(services).nextRewardedResult = RewardedAdResult.rewarded;
+      await tester.tap(autoNotes);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('auto-notes-confirm')));
+      await tester.pumpAndSettle();
+      expect(GameController.peekSavedGame(services)!.hintsUsed, 1);
+      expect(
+        GameController.peekSavedGame(services)!.notes.any((n) => n != 0),
+        isTrue,
+      );
+      expect(fakeAds(services).rewardedShown, ['hint', 'hint']);
+      await closeApp(tester);
+    });
   });
 
   group('banner', () {

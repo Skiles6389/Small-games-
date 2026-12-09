@@ -27,12 +27,18 @@ class ActionBar extends StatelessWidget {
   final VoidCallback onErase;
   final VoidCallback onToggleNotes;
 
-  /// Fills in every possible pencil mark (free).
+  /// One-shot fill of every possible pencil mark (costs 1 hint).
   final VoidCallback onAutoNotes;
   final VoidCallback onHint;
 
   /// False while the game is paused or over: every button is dimmed.
   final bool enabled;
+
+  /// Cost badge: "1 HINT" from the free bank (or with ads removed), else "AD".
+  Widget get _autoNotesBadge {
+    final needsAd = hintNeedsAd && freeHints <= 0;
+    return ActionBadge(text: needsAd ? 'AD' : '1 HINT', filled: !needsAd);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,8 +71,9 @@ class ActionBar extends StatelessWidget {
           key: const ValueKey('action-auto-notes'),
           icon: Icons.auto_fix_high_rounded,
           label: 'Auto notes',
-          tooltip: 'Fill in every possible note (free)',
+          tooltip: 'Fill every possible note (uses 1 hint)',
           enabled: enabled,
+          badge: _autoNotesBadge,
           onTap: onAutoNotes,
         ),
         RoundActionButton(

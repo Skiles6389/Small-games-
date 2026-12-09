@@ -142,7 +142,8 @@ void main() {
           expect(g.hasNote(c, d), !blocked, reason: 'cell $c digit $d');
         }
       }
-      expect(g.hintsUsed, 0, reason: 'it is free');
+      expect(g.hintsUsed, 0, reason: 'board fill alone does not spend a hint');
+      expect(g.canAutoFillNotes, isFalse);
       expect(g.mistakes, 0);
       expect(g.autoFillNotes(), isFalse, reason: 'nothing left to change');
 
@@ -507,26 +508,34 @@ void main() {
       c.dispose();
     });
 
-    test('auto-fill notes is free and can be undone', () async {
+    test('auto-fill notes costs a hint and can be undone', () async {
       final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
         seed: 1,
       );
-      c.autoFillNotes();
-      expect(c.game.notes.every((n) => n == 0), isTrue, reason: 'paused');
+      expect(c.autoFillNotes(), isFalse, reason: 'paused');
+      expect(c.game.notes.every((n) => n == 0), isTrue);
+      expect(c.game.hintsUsed, 0);
 
       c.resumeTimer();
-      c.autoFillNotes();
+      expect(c.canAutoFillNotes, isTrue);
+      expect(c.autoFillNotes(), isTrue);
       final i = c.game.values.indexOf(0);
       expect(c.game.hasNote(i, c.game.solution[i]), isTrue);
-      expect(c.game.hintsUsed, 0);
+      expect(c.game.hintsUsed, 1, reason: 'counts like the Hint button');
       await Future<void>.delayed(Duration.zero);
       expect(GameController.resume(services)!.game.notes, c.game.notes);
+      expect(GameController.peekSavedGame(services)!.hintsUsed, 1);
 
       c.undo();
       expect(c.game.notes.every((n) => n == 0), isTrue);
+      expect(c.game.hintsUsed, 1, reason: 'undo does not refund the hint');
+      expect(c.autoFillNotes(), isTrue);
+      expect(c.game.hintsUsed, 2);
+      expect(c.autoFillNotes(), isFalse, reason: 'already filled');
+      expect(c.game.hintsUsed, 2);
       c.dispose();
     });
 

@@ -160,9 +160,19 @@ class SudokuGame {
     return true;
   }
 
+  /// True when at least one empty cell's notes are not already complete.
+  bool get canAutoFillNotes {
+    for (var i = 0; i < 81; i++) {
+      if (values[i] != 0) continue;
+      if (notes[i] != SudokuSolver.candidatesMask(values, i)) return true;
+    }
+    return false;
+  }
+
   /// Pencils in every digit that is still possible in each empty cell,
   /// replacing the notes already there. One undo takes it all back.
-  /// Returns false if nothing changed.
+  /// Returns false if nothing changed. Does not touch [hintsUsed]; the
+  /// controller records the hint spend after the player pays for it.
   bool autoFillNotes() {
     final changes = <_CellSnapshot>[];
     for (var i = 0; i < 81; i++) {

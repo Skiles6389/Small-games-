@@ -131,7 +131,7 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Future<void> _hint() async {
-    if (_c.isPaused || _c.hintTarget == null) return;
+    if (_busy || _c.isPaused || _c.hintTarget == null) return;
     final services = GameServices.of(context);
     final messenger = ScaffoldMessenger.of(context);
     _busy = true;
@@ -147,6 +147,56 @@ class _GameScreenState extends State<GameScreen>
       if (target != null) _c.applyHint(target);
       return;
     }
+    _showHintDenied(messenger, result);
+  }
+
+  /// One-shot auto-notes: confirm, then spend the same hint budget as Hint.
+  Future<void> _autoNotes() async {
+    if (_busy || !_c.canAutoFillNotes) return;
+    final services = GameServices.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    _busy = true;
+    _c.pauseTimer();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Fill all notes?'),
+        content: const Text('Uses 1 hint.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('auto-notes-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Fill notes'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (confirmed != true) {
+      _busy = false;
+      _c.resumeTimer();
+      return;
+    }
+    // Same free-hint bank / rewarded-ad path as the Hint button.
+    final result = await services.earnHint(context);
+    _busy = false;
+    if (!mounted) return;
+    _c.resumeTimer();
+    if (result.earned) {
+      _c.autoFillNotes();
+      return;
+    }
+    _showHintDenied(messenger, result);
+  }
+
+  void _showHintDenied(
+    ScaffoldMessengerState messenger,
+    RewardedAdResult result,
+  ) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -423,7 +473,7 @@ class _GameScreenState extends State<GameScreen>
                   onUndo: _c.undo,
                   onErase: _c.erase,
                   onToggleNotes: _c.toggleNotesMode,
-                  onAutoNotes: _c.autoFillNotes,
+                  onAutoNotes: _autoNotes,
                   onHint: _hint,
                 ),
                 const SizedBox(height: 8),
