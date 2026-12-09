@@ -330,6 +330,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1 HINT'), findsOneWidget);
+      final target = GameController.peekSavedGame(services)!.values.indexOf(0);
+      await tester.tap(find.byKey(ValueKey('cell-$target')));
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('auto-notes-confirm')));

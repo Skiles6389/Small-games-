@@ -261,19 +261,32 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('auto notes confirms, spends a hint, then fills pencil marks', (
+  testWidgets('auto notes confirms, spends a hint, then fills one box', (
     tester,
   ) async {
     usePhoneScreen(tester);
     final services = await returningPlayer();
-    await openSeededGame(tester, services);
+    final seeded = await openSeededGame(tester, services);
+    final target = seeded.values.indexOf(0);
 
     expect(find.text('AD'), findsNWidgets(2), reason: 'hint + auto notes');
     expect(find.text('1 HINT'), findsNothing);
 
+    // No selection yet: ask the player to pick a cell.
+    await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
+    await tester.pump(); // keep the snackbar; settle would dismiss it
+    expect(find.text('Select a cell first.'), findsOneWidget);
+    expect(find.text('Fill notes for this box?'), findsNothing);
+    expect(GameController.peekSavedGame(services)!.hintsUsed, 0);
+    // Clear the snackbar so it does not cover the number pad later.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    await tester.tap(cell(target));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
     await tester.pumpAndSettle();
-    expect(find.text('Fill all notes?'), findsOneWidget);
+    expect(find.text('Fill notes for this box?'), findsOneWidget);
     expect(find.text('Uses 1 hint.'), findsOneWidget);
 
     // Cancel must not spend a hint or fill notes.
@@ -291,15 +304,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final game = GameController.peekSavedGame(services)!;
-    // An empty cell whose answer is also pencilled into a neighbour.
-    final empty = [
-      for (var i = 0; i < 81; i++)
-        if (game.values[i] == 0 &&
-            SudokuSolver.peers[i].any((p) => game.hasNote(p, game.solution[i])))
-          i,
-    ].first;
+    final box = game.boxCells(target);
+    final empty = box.firstWhere((i) => game.values[i] == 0);
     expect(game.notes[empty], isNot(0));
     expect(game.hintsUsed, 1, reason: 'counts on the win card like Hint');
+    for (var c = 0; c < 81; c++) {
+      if (box.contains(c)) continue;
+      expect(game.notes[c], 0, reason: 'only the selected box is filled');
+    }
     for (var d = 1; d <= 9; d++) {
       expect(
         find.descendant(of: cell(empty), matching: find.text('$d')),
@@ -307,21 +319,7 @@ void main() {
       );
     }
 
-    // Smart notes: placing the answer clears that note from its neighbours.
-    final answer = game.solution[empty];
-    final neighbour = SudokuSolver.peers[empty].firstWhere(
-      (p) => game.hasNote(p, answer),
-    );
-    await enter(tester, empty, answer);
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: cell(neighbour), matching: find.text('$answer')),
-      findsNothing,
-    );
-
-    // One undo for the digit, one for the whole auto-fill.
-    await tester.tap(find.byKey(const ValueKey('action-undo')));
-    await tester.pump();
+    // One undo clears the whole box fill; the hint spend stays.
     await tester.tap(find.byKey(const ValueKey('action-undo')));
     await tester.pumpAndSettle();
     expect(
@@ -1029,6 +1027,10 @@ void main() {
 
         // Game: notes, pause, game over.
         await startGame(tester, 'Easy');
+        final autoTarget = GameController.peekSavedGame(services)!.values
+            .indexOf(0);
+        await tester.tap(cell(autoTarget));
+        await tester.pump();
         await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('auto-notes-confirm')));

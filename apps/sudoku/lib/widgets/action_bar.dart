@@ -27,7 +27,7 @@ class ActionBar extends StatelessWidget {
   final VoidCallback onErase;
   final VoidCallback onToggleNotes;
 
-  /// One-shot fill of every possible pencil mark (costs 1 hint).
+  /// One-shot fill of pencil marks in the selected cell's 3×3 box (1 hint).
   final VoidCallback onAutoNotes;
   final VoidCallback onHint;
 
@@ -71,7 +71,7 @@ class ActionBar extends StatelessWidget {
           key: const ValueKey('action-auto-notes'),
           icon: Icons.auto_fix_high_rounded,
           label: 'Auto notes',
-          tooltip: 'Fill every possible note (uses 1 hint)',
+          tooltip: 'Fill notes in this box (uses 1 hint)',
           enabled: enabled,
           badge: _autoNotesBadge,
           onTap: onAutoNotes,

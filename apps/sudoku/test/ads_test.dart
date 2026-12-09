@@ -491,8 +491,11 @@ void main() {
     ) async {
       usePhoneScreen(tester);
       final services = await player(mistakeLimit: 0);
-      await openGame(tester, services);
+      final board = await openGame(tester, services);
+      final target = board.values.indexOf(0);
       final autoNotes = find.byKey(const ValueKey('action-auto-notes'));
+      await tester.tap(find.byKey(ValueKey('cell-$target')));
+      await tester.pump();
 
       fakeAds(services).nextRewardedResult = RewardedAdResult.dismissed;
       await tester.tap(autoNotes);

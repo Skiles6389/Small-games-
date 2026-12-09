@@ -98,7 +98,7 @@ void main() {
 
       g.toggleNote(a, wrong);
       expect(g.mistakes, 0, reason: 'pencil marks are never mistakes');
-      g.autoFillNotes();
+      g.autoFillNotes(a);
       expect(g.mistakes, 0);
 
       g.enterDigit(a, wrong);

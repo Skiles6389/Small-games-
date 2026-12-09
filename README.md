@@ -315,8 +315,9 @@ test that the islands come out the same):
   If the phone is set to reduce motion, the animations are skipped.
 - **Smart notes.** Placing a number removes it from the notes in the same
   row, column and box (switch in Settings, on by default). The new
-  **Auto notes** button pencils in every possible number for you. Each use
-  costs one hint (same budget as the Hint button) after a short confirm.
+  **Auto notes** button pencils in every possible number in the selected
+  cell's 3×3 box. Each use costs one hint (same budget as the Hint button)
+  after a short confirm.
 - **Mistake limit.** On from the start: the third mistake ends the game,
   in every mode including the daily puzzle. You can watch a video for an
   **extra life** (see "Ads" below) or **restart the puzzle**. It can be
