@@ -160,12 +160,26 @@ class SudokuGame {
     return true;
   }
 
-  /// Pencils in every digit that is still possible in each empty cell,
-  /// replacing the notes already there. One undo takes it all back.
-  /// Returns false if nothing changed.
-  bool autoFillNotes() {
+  /// Cells in the 3×3 box that contains [cell].
+  List<int> boxCells(int cell) =>
+      SudokuSolver.units[18 + SudokuSolver.boxOf(cell)];
+
+  /// True when the 3×3 box around [cell] still has notes to fill.
+  bool canAutoFillNotes(int cell) {
+    for (final i in boxCells(cell)) {
+      if (values[i] != 0) continue;
+      if (notes[i] != SudokuSolver.candidatesMask(values, i)) return true;
+    }
+    return false;
+  }
+
+  /// Pencils in every possible digit for empty cells in the 3×3 box that
+  /// contains [cell], replacing notes already there. One undo takes the
+  /// whole box fill back. Returns false if nothing changed. Does not touch
+  /// [hintsUsed]; the controller records the hint spend after payment.
+  bool autoFillNotes(int cell) {
     final changes = <_CellSnapshot>[];
-    for (var i = 0; i < 81; i++) {
+    for (final i in boxCells(cell)) {
       if (values[i] != 0) continue;
       final candidates = SudokuSolver.candidatesMask(values, i);
       if (notes[i] == candidates) continue;

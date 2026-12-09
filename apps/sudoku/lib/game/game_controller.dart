@@ -237,14 +237,27 @@ class GameController extends ChangeNotifier {
     }
   }
 
-  /// Fills in every possible pencil mark. Free: no ad, and it does not
-  /// count as a hint.
-  void autoFillNotes() {
-    if (_paused || isSolved || isFailed) return;
-    if (game.autoFillNotes()) {
-      _feedback(FeedbackEvent.place);
-      _afterMove();
-    }
+  /// True when a cell is selected and its 3×3 box still has notes to fill.
+  bool get canAutoFillNotes {
+    final i = selected;
+    return i != null &&
+        !_paused &&
+        !isSolved &&
+        !isFailed &&
+        game.canAutoFillNotes(i);
+  }
+
+  /// One-shot fill of pencil marks in the selected cell's 3×3 box. Call
+  /// after the player has spent a hint (or watched the hint ad). Counts as
+  /// a hint use. Returns false if nothing was filled.
+  bool autoFillNotes() {
+    final i = selected;
+    if (i == null || _paused || isSolved || isFailed) return false;
+    if (!game.autoFillNotes(i)) return false;
+    game.hintsUsed++;
+    _feedback(FeedbackEvent.place);
+    _afterMove();
+    return true;
   }
 
   /// The cell a hint would fill right now.

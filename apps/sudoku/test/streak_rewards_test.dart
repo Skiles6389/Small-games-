@@ -291,6 +291,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1 FREE'), findsOneWidget);
+      expect(find.text('1 HINT'), findsOneWidget);
       expect(find.text('AD'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('action-hint')));
@@ -299,13 +300,53 @@ void main() {
       expect(services.rewards.hints, 0);
       expect(GameController.peekSavedGame(services)!.hintsUsed, 1);
       expect(find.text('1 FREE'), findsNothing);
-      expect(find.text('AD'), findsOneWidget);
+      expect(find.text('1 HINT'), findsNothing);
+      expect(find.text('AD'), findsNWidgets(2), reason: 'hint + auto notes');
 
       // The next hint is back to the (fake) ad.
       await tester.tap(find.byKey(const ValueKey('action-hint')));
       await tester.pumpAndSettle();
       expect(ads.rewardedShown, ['hint']);
       expect(GameController.peekSavedGame(services)!.hintsUsed, 2);
+      await closeApp(tester);
+    });
+
+    testWidgets('auto notes spends a free hint after confirm', (tester) async {
+      usePhoneScreen(tester);
+      final services = await returningPlayer();
+      final ads = services.ads as FakeAdService;
+      await giveStreak(services, 3);
+      expect(services.rewards.hints, 1);
+      final c = await GameController.newGame(
+        services,
+        Difficulty.easy,
+        seed: 11,
+      );
+      c.dispose();
+      await tester.pumpWidget(
+        SudokuApp(services: services, clock: () => today),
+      );
+      await tester.tap(find.textContaining('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 HINT'), findsOneWidget);
+      final target = GameController.peekSavedGame(services)!.values.indexOf(0);
+      await tester.tap(find.byKey(ValueKey('cell-$target')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('action-auto-notes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('auto-notes-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(ads.rewardedShown, isEmpty, reason: 'banked hint skips the ad');
+      expect(services.rewards.hints, 0);
+      expect(GameController.peekSavedGame(services)!.hintsUsed, 1);
+      expect(
+        GameController.peekSavedGame(services)!.notes.any((n) => n != 0),
+        isTrue,
+      );
+      expect(find.text('1 HINT'), findsNothing);
+      expect(find.text('AD'), findsNWidgets(2));
       await closeApp(tester);
     });
   });

@@ -125,13 +125,14 @@ void main() {
       expect(SudokuGame.fromJson({'version': 1, 'puzzle': 'bad'}), isNull);
     });
 
-    test('auto-fill notes pencils in every possible digit', () {
+    test('auto-fill notes pencils in every possible digit in one box', () {
       final g = newGame();
       final i = firstEmpty(g);
+      final box = g.boxCells(i);
       g.toggleNote(i, wrongDigit(g, i));
 
-      expect(g.autoFillNotes(), isTrue);
-      for (var c = 0; c < 81; c++) {
+      expect(g.autoFillNotes(i), isTrue);
+      for (final c in box) {
         if (g.values[c] != 0) {
           expect(g.notes[c], 0, reason: 'filled cells get no notes');
           continue;
@@ -142,21 +143,27 @@ void main() {
           expect(g.hasNote(c, d), !blocked, reason: 'cell $c digit $d');
         }
       }
-      expect(g.hintsUsed, 0, reason: 'it is free');
+      // Cells outside the selected box stay untouched.
+      for (var c = 0; c < 81; c++) {
+        if (box.contains(c)) continue;
+        expect(g.notes[c], 0, reason: 'only the box is filled');
+      }
+      expect(g.hintsUsed, 0, reason: 'board fill alone does not spend a hint');
+      expect(g.canAutoFillNotes(i), isFalse);
       expect(g.mistakes, 0);
-      expect(g.autoFillNotes(), isFalse, reason: 'nothing left to change');
+      expect(g.autoFillNotes(i), isFalse, reason: 'nothing left to change');
 
-      // One undo takes the whole fill back, including the note it replaced.
+      // One undo takes the box fill back, including the note it replaced.
       expect(g.undo(), isTrue);
       expect(g.hasNote(i, wrongDigit(g, i)), isTrue);
-      final other = g.values.indexOf(0, i + 1);
+      final other = box.firstWhere((c) => c != i && g.values[c] == 0);
       expect(g.notes[other], 0);
     });
 
     test('smart notes: placing after an auto-fill tidies the peers', () {
       final g = newGame();
-      g.autoFillNotes();
       final i = firstEmpty(g);
+      g.autoFillNotes(i);
       final digit = g.solution[i];
       final peers = SudokuSolver.peers[i].where((p) => g.hasNote(p, digit));
       expect(peers, isNotEmpty);
@@ -168,7 +175,7 @@ void main() {
       }
 
       // With the option off, the notes are left alone.
-      final plain = newGame()..autoFillNotes();
+      final plain = newGame()..autoFillNotes(i);
       plain.enterDigit(i, digit, autoRemoveNotes: false);
       for (final p in watched) {
         expect(plain.hasNote(p, digit), isTrue);
@@ -507,26 +514,41 @@ void main() {
       c.dispose();
     });
 
-    test('auto-fill notes is free and can be undone', () async {
+    test('auto-fill notes costs a hint and can be undone', () async {
       final services = sudokuServices();
       final c = await GameController.newGame(
         services,
         Difficulty.easy,
         seed: 1,
       );
-      c.autoFillNotes();
-      expect(c.game.notes.every((n) => n == 0), isTrue, reason: 'paused');
+      expect(c.autoFillNotes(), isFalse, reason: 'paused / no selection');
+      expect(c.game.notes.every((n) => n == 0), isTrue);
+      expect(c.game.hintsUsed, 0);
 
       c.resumeTimer();
-      c.autoFillNotes();
+      expect(c.canAutoFillNotes, isFalse, reason: 'no cell selected');
       final i = c.game.values.indexOf(0);
+      c.select(i);
+      expect(c.canAutoFillNotes, isTrue);
+      expect(c.autoFillNotes(), isTrue);
+      final box = c.game.boxCells(i);
       expect(c.game.hasNote(i, c.game.solution[i]), isTrue);
-      expect(c.game.hintsUsed, 0);
+      for (var cIdx = 0; cIdx < 81; cIdx++) {
+        if (box.contains(cIdx)) continue;
+        expect(c.game.notes[cIdx], 0, reason: 'only the selected box');
+      }
+      expect(c.game.hintsUsed, 1, reason: 'counts like the Hint button');
       await Future<void>.delayed(Duration.zero);
       expect(GameController.resume(services)!.game.notes, c.game.notes);
+      expect(GameController.peekSavedGame(services)!.hintsUsed, 1);
 
       c.undo();
       expect(c.game.notes.every((n) => n == 0), isTrue);
+      expect(c.game.hintsUsed, 1, reason: 'undo does not refund the hint');
+      expect(c.autoFillNotes(), isTrue);
+      expect(c.game.hintsUsed, 2);
+      expect(c.autoFillNotes(), isFalse, reason: 'already filled');
+      expect(c.game.hintsUsed, 2);
       c.dispose();
     });
 

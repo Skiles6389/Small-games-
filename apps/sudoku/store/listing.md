@@ -87,7 +87,7 @@ Every puzzle has exactly one solution and can be solved by reasoning. Pick a lev
 
 PLAY
 • Four levels: Easy, Medium, Hard and Expert
-• Notes for pencilling in maybe-numbers, and Auto notes to fill them in for you
+• Notes for pencilling in maybe-numbers, and Auto notes (1 hint) to fill the selected box
 • Smart notes: placing a number tidies the notes around it
 • Undo and erase
 • Matching numbers, and the row, column and box you are in, light up

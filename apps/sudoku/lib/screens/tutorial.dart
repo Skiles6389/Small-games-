@@ -21,7 +21,7 @@ const List<TutorialPage> sudokuTutorialPages = [
     title: 'Pencil in your ideas',
     body:
         'Turn on Notes to jot down small maybe-numbers. Auto notes fills '
-        'them in for you, and placing a number tidies them up.',
+        'the selected box for one hint, and placing a number tidies them up.',
     illustration: _NotesPicture(),
   ),
   TutorialPage(
