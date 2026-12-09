@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:sudoku/engine/difficulty.dart';
@@ -125,61 +127,87 @@ void main() {
       expect(SudokuGame.fromJson({'version': 1, 'puzzle': 'bad'}), isNull);
     });
 
-    test('auto-fill notes pencils in every possible digit in one box', () {
+    test('auto-fill notes pencils up to four random empty cells', () {
       final g = newGame();
-      final i = firstEmpty(g);
-      final box = g.boxCells(i);
-      g.toggleNote(i, wrongDigit(g, i));
+      final empties = [
+        for (var i = 0; i < 81; i++)
+          if (g.values[i] == 0) i,
+      ];
+      expect(empties.length, greaterThanOrEqualTo(SudokuGame.autoNotesCount));
+      final noted = empties.first;
+      g.toggleNote(noted, wrongDigit(g, noted));
 
-      expect(g.autoFillNotes(i), isTrue);
-      for (final c in box) {
-        if (g.values[c] != 0) {
-          expect(g.notes[c], 0, reason: 'filled cells get no notes');
-          continue;
-        }
+      expect(g.autoFillNotes(random: math.Random(1)), isTrue);
+      final filled = [
+        for (var i = 0; i < 81; i++)
+          if (i != noted && g.notes[i] != 0) i,
+      ];
+      // The pre-noted cell stays in the "other" pool; with plenty of blank
+      // empties, the four picks should all come from those.
+      expect(
+        filled,
+        isNot(contains(noted)),
+        reason: 'prefers cells with no notes',
+      );
+      expect(filled, hasLength(SudokuGame.autoNotesCount));
+      expect(g.hasNote(noted, wrongDigit(g, noted)), isTrue);
+      for (final c in filled) {
+        expect(g.values[c], 0);
         expect(g.hasNote(c, g.solution[c]), isTrue, reason: 'answer is kept');
         for (var d = 1; d <= 9; d++) {
           final blocked = SudokuSolver.peers[c].any((p) => g.values[p] == d);
           expect(g.hasNote(c, d), !blocked, reason: 'cell $c digit $d');
         }
       }
-      // Cells outside the selected box stay untouched.
-      for (var c = 0; c < 81; c++) {
-        if (box.contains(c)) continue;
-        expect(g.notes[c], 0, reason: 'only the box is filled');
-      }
       expect(g.hintsUsed, 0, reason: 'board fill alone does not spend a hint');
-      expect(g.canAutoFillNotes(i), isFalse);
+      expect(g.canAutoFillNotes, isTrue, reason: 'more empty cells remain');
       expect(g.mistakes, 0);
-      expect(g.autoFillNotes(i), isFalse, reason: 'nothing left to change');
 
-      // One undo takes the box fill back, including the note it replaced.
+      // One undo takes the random fill back; the earlier pencil mark stays.
       expect(g.undo(), isTrue);
-      expect(g.hasNote(i, wrongDigit(g, i)), isTrue);
-      final other = box.firstWhere((c) => c != i && g.values[c] == 0);
-      expect(g.notes[other], 0);
+      expect(g.hasNote(noted, wrongDigit(g, noted)), isTrue);
+      expect(
+        filled.every((i) => g.notes[i] == 0),
+        isTrue,
+        reason: 'filled cells are cleared',
+      );
     });
 
-    test('smart notes: placing after an auto-fill tidies the peers', () {
+    test(
+      'auto-fill notes uses fewer than four when that is all that is left',
+      () {
+        final g = newGame();
+        final empties = [
+          for (var i = 0; i < 81; i++)
+            if (g.values[i] == 0) i,
+        ];
+        for (final i in empties.skip(2)) {
+          g.enterDigit(i, g.solution[i]);
+        }
+        expect(g.autoFillNotes(random: math.Random(0)), isTrue);
+        expect([
+          for (var i = 0; i < 81; i++)
+            if (g.notes[i] != 0) i,
+        ], hasLength(2));
+        expect(g.canAutoFillNotes, isFalse);
+        expect(g.autoFillNotes(), isFalse);
+      },
+    );
+
+    test('smart notes: placing clears the digit from peer notes', () {
       final g = newGame();
       final i = firstEmpty(g);
-      g.autoFillNotes(i);
       final digit = g.solution[i];
-      final peers = SudokuSolver.peers[i].where((p) => g.hasNote(p, digit));
-      expect(peers, isNotEmpty);
-      final watched = peers.toList();
+      final peer = SudokuSolver.peers[i].firstWhere((p) => g.values[p] == 0);
+      expect(g.toggleNote(peer, digit), isTrue);
 
       g.enterDigit(i, digit);
-      for (final p in watched) {
-        expect(g.hasNote(p, digit), isFalse);
-      }
+      expect(g.hasNote(peer, digit), isFalse);
 
       // With the option off, the notes are left alone.
-      final plain = newGame()..autoFillNotes(i);
+      final plain = newGame()..toggleNote(peer, digit);
       plain.enterDigit(i, digit, autoRemoveNotes: false);
-      for (final p in watched) {
-        expect(plain.hasNote(p, digit), isTrue);
-      }
+      expect(plain.hasNote(peer, digit), isTrue);
     });
 
     test('conflicts are digits repeated in a row, column or box', () {
@@ -521,22 +549,18 @@ void main() {
         Difficulty.easy,
         seed: 1,
       );
-      expect(c.autoFillNotes(), isFalse, reason: 'paused / no selection');
+      expect(c.autoFillNotes(), isFalse, reason: 'paused');
       expect(c.game.notes.every((n) => n == 0), isTrue);
       expect(c.game.hintsUsed, 0);
 
       c.resumeTimer();
-      expect(c.canAutoFillNotes, isFalse, reason: 'no cell selected');
-      final i = c.game.values.indexOf(0);
-      c.select(i);
       expect(c.canAutoFillNotes, isTrue);
-      expect(c.autoFillNotes(), isTrue);
-      final box = c.game.boxCells(i);
-      expect(c.game.hasNote(i, c.game.solution[i]), isTrue);
-      for (var cIdx = 0; cIdx < 81; cIdx++) {
-        if (box.contains(cIdx)) continue;
-        expect(c.game.notes[cIdx], 0, reason: 'only the selected box');
-      }
+      expect(c.autoFillNotes(random: math.Random(2)), isTrue);
+      final filled = [
+        for (var i = 0; i < 81; i++)
+          if (c.game.notes[i] != 0) i,
+      ];
+      expect(filled, hasLength(SudokuGame.autoNotesCount));
       expect(c.game.hintsUsed, 1, reason: 'counts like the Hint button');
       await Future<void>.delayed(Duration.zero);
       expect(GameController.resume(services)!.game.notes, c.game.notes);
@@ -545,9 +569,7 @@ void main() {
       c.undo();
       expect(c.game.notes.every((n) => n == 0), isTrue);
       expect(c.game.hintsUsed, 1, reason: 'undo does not refund the hint');
-      expect(c.autoFillNotes(), isTrue);
-      expect(c.game.hintsUsed, 2);
-      expect(c.autoFillNotes(), isFalse, reason: 'already filled');
+      expect(c.autoFillNotes(random: math.Random(2)), isTrue);
       expect(c.game.hintsUsed, 2);
       c.dispose();
     });
