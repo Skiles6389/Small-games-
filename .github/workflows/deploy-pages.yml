@@ -5,6 +5,8 @@
 #               (here: https://skiles6389.github.io/Small-games-/)
 #   Minefield:  https://<owner>.github.io/<repo>/minesweeper/
 #               (here: https://skiles6389.github.io/Small-games-/minesweeper/)
+#   Block Drop: https://<owner>.github.io/<repo>/blocks/
+#               (here: https://skiles6389.github.io/Small-games-/blocks/)
 #
 # Sudoku stays at the address it has always had. Each further game gets a
 # folder of its own next to it.
@@ -65,20 +67,29 @@ jobs:
           flutter build web --release
           --base-href "/${{ github.event.repository.name }}/minesweeper/"
           --web-content-hash
+      - name: Build Block Drop for the web
+        working-directory: apps/blocks
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/blocks/"
+          --web-content-hash
       - name: Put the games together
-        # Sudoku at the top, exactly as before; Minefield in its folder.
+        # Sudoku at the top, exactly as before; each further game in its folder.
         run: |
           mkdir site
           cp -r apps/sudoku/build/web/. site/
           cp -r apps/minesweeper/build/web site/minesweeper
+          cp -r apps/blocks/build/web site/blocks
           # Sudoku's privacy policy and support page, for the App Store.
           cp -r apps/sudoku/store/site site/sudoku
           test -f site/index.html
           test -f site/minesweeper/index.html
+          test -f site/blocks/index.html
           test -f site/sudoku/privacy/index.html
           test -f site/sudoku/support/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/">' site/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/minesweeper/">' site/minesweeper/index.html
+          grep -q '<base href="/${{ github.event.repository.name }}/blocks/">' site/blocks/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

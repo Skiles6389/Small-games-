@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    Replaced by `flutter build web --base-href ...`. The GitHub Pages workflow
+    sets it to "/<repo-name>/blocks/" so assets load from the right folder.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="description" content="A calm block-placement puzzle. Fit colorful pieces, clear rows and columns, and chase a high score.">
+
+  <!--
+    Lay the app out edge to edge on phones (notches, home indicator). The app
+    keeps its content clear of them with SafeArea.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0D1626">
+  <meta name="color-scheme" content="dark">
+
+  <!-- Add to Home Screen (iOS + Android) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Block Drop">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <title>Block Drop</title>
+
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #0D1626;
+      overscroll-behavior: none;
+    }
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      background: #0D1626;
+      color: #8D9AB4;
+      font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 300ms ease-out;
+    }
+    #splash.hidden { opacity: 0; pointer-events: none; }
+    #splash .blocks {
+      display: grid;
+      grid-template-columns: repeat(3, 18px);
+      gap: 5px;
+    }
+    #splash .blocks span {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: #7FCFC4;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    #splash .blocks span:nth-child(2) { animation-delay: 0.15s; background: #FFB86B; }
+    #splash .blocks span:nth-child(3) { animation-delay: 0.3s; background: #FF7B9C; }
+    #splash .blocks span:nth-child(4) { animation-delay: 0.2s; background: #B5A0FF; }
+    #splash .blocks span:nth-child(5) { animation-delay: 0.35s; background: #FFD166; }
+    #splash .blocks span:nth-child(6) { animation-delay: 0.45s; background: #5EC8FF; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.55; }
+      50% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Shown while the game downloads; removed by flutter_bootstrap.js. -->
+  <div id="splash" aria-label="Loading Block Drop">
+    <div class="blocks" aria-hidden="true">
+      <span></span><span></span><span></span>
+      <span></span><span></span><span></span>
+    </div>
+    <div>Loading Block Drop…</div>
+  </div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
