@@ -2,8 +2,9 @@ import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'block_colors.dart';
+import 'jelly_brick.dart';
 
-/// A small colorful mark for the home screen logo slot.
+/// A small colorful jelly mark for the home screen logo slot.
 class BlockMark extends StatelessWidget {
   const BlockMark({super.key, this.size = 96});
 
@@ -14,21 +15,11 @@ class BlockMark extends StatelessWidget {
     final colors = CalmColors.of(context);
     final palette = BlockPalette.ofTheme(colors);
     final cell = size / 4.2;
-    final gap = cell * 0.12;
-    Widget brick(int color, {double? w, double? h}) => Container(
-      width: w ?? cell,
-      height: h ?? cell,
-      decoration: BoxDecoration(
-        color: palette.of(color),
-        borderRadius: BorderRadius.circular(cell * 0.22),
-        boxShadow: [
-          BoxShadow(
-            color: palette.of(color).withValues(alpha: 0.35),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    final gap = cell * 0.1;
+    Widget brick(int color) => SizedBox(
+      width: cell,
+      height: cell,
+      child: JellyBrick(color: palette.of(color), depth: 1.2),
     );
 
     return SizedBox(
@@ -46,7 +37,7 @@ class BlockMark extends StatelessWidget {
               border: Border.all(color: colors.boxLine, width: 2),
             ),
           ),
-          // A playful T-shaped cluster.
+          // A playful T-shaped jelly cluster.
           Positioned(
             top: size * 0.22,
             child: Row(

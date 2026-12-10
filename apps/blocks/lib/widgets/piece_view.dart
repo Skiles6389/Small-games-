@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/piece.dart';
 import 'block_colors.dart';
+import 'jelly_brick.dart';
 
-/// Draws a [BlockPiece] as a grid of rounded bricks.
+/// Draws a [BlockPiece] as a cluster of jelly bricks.
 class PieceView extends StatelessWidget {
   const PieceView({
     super.key,
@@ -12,6 +13,7 @@ class PieceView extends StatelessWidget {
     required this.palette,
     this.opacity = 1,
     this.ghost = false,
+    this.depth = 1.05,
   });
 
   final BlockPiece piece;
@@ -19,10 +21,11 @@ class PieceView extends StatelessWidget {
   final BlockPalette palette;
   final double opacity;
   final bool ghost;
+  final double depth;
 
   @override
   Widget build(BuildContext context) {
-    final gap = cellSize * 0.08;
+    final gap = cellSize * 0.06;
     final brick = cellSize - gap;
     final color = palette.of(piece.colorIndex);
     return SizedBox(
@@ -38,17 +41,11 @@ class PieceView extends StatelessWidget {
                 top: c.row * cellSize + gap / 2,
                 width: brick,
                 height: brick,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: ghost ? color.withValues(alpha: 0.35) : color,
-                    borderRadius: BorderRadius.circular(brick * 0.22),
-                    border: ghost
-                        ? Border.all(
-                            color: color.withValues(alpha: 0.85),
-                            width: 1.5,
-                          )
-                        : null,
-                  ),
+                child: JellyBrick(
+                  color: color,
+                  opacity: ghost ? 0.38 : 1,
+                  depth: ghost ? 0.35 : depth,
+                  showHighlight: !ghost,
                 ),
               ),
           ],

@@ -26,6 +26,13 @@ Future<void> closeApp(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
 }
 
+/// Jelly idle breath repeats forever, so settle with a short cap.
+Future<void> settleBriefly(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 200));
+}
+
 void main() {
   testWidgets('home screen shows the title and Play / New game', (
     tester,
@@ -33,7 +40,7 @@ void main() {
     usePhoneScreen(tester);
     final services = await returningPlayer();
     await tester.pumpWidget(BlocksApp(services: services));
-    await tester.pumpAndSettle();
+    await settleBriefly(tester);
 
     expect(find.text(gameTitle), findsWidgets);
     expect(find.textContaining('Best'), findsOneWidget);
@@ -47,11 +54,11 @@ void main() {
     usePhoneScreen(tester);
     final services = await returningPlayer();
     await tester.pumpWidget(BlocksApp(services: services));
-    await tester.pumpAndSettle();
+    await settleBriefly(tester);
 
     await tester.ensureVisible(find.text('New game'));
     await tester.tap(find.text('New game'));
-    await tester.pumpAndSettle();
+    await settleBriefly(tester);
 
     // Score chips label themselves in capitals.
     expect(find.text('SCORE'), findsOneWidget);

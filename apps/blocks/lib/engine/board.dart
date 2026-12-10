@@ -14,6 +14,7 @@ class PlacementResult {
     required this.clearedRows,
     required this.clearedCols,
     required this.clearedCells,
+    required this.clearedColors,
     required this.score,
     required this.comboAfter,
   });
@@ -29,6 +30,9 @@ class PlacementResult {
 
   /// Cells removed by the line clear (may overlap a just-placed cell).
   final List<CellOffset> clearedCells;
+
+  /// Color index of each [clearedCells] entry, captured before emptying.
+  final List<int> clearedColors;
   final ScoreEvent score;
   final int comboAfter;
 
@@ -110,12 +114,14 @@ class BlockBoard {
     }
 
     final clearedCells = <CellOffset>[];
+    final clearedColors = <int>[];
     final seen = <int>{};
     for (final r in fullRows) {
       for (var c = 0; c < size; c++) {
         final i = index(r, c);
         if (seen.add(i) && cells[i] != empty) {
           clearedCells.add(CellOffset(r, c));
+          clearedColors.add(cells[i]);
         }
       }
     }
@@ -124,6 +130,7 @@ class BlockBoard {
         final i = index(r, c);
         if (seen.add(i) && cells[i] != empty) {
           clearedCells.add(CellOffset(r, c));
+          clearedColors.add(cells[i]);
         }
       }
     }
@@ -149,6 +156,7 @@ class BlockBoard {
       clearedRows: fullRows,
       clearedCols: fullCols,
       clearedCells: clearedCells,
+      clearedColors: clearedColors,
       score: ScoreEvent(
         cellsPlaced: filled.length,
         linesCleared: lines,

@@ -19,7 +19,8 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen>
+    with TickerProviderStateMixin {
   GameController get _c => widget.controller;
 
   static const _gameOverTexts = GameOverTexts(
@@ -40,24 +41,43 @@ class _GameScreenState extends State<GameScreen> {
     freeButton: 'Continue',
   );
 
+  static const _clearDuration = Duration(milliseconds: 520);
+  static const _landDuration = Duration(milliseconds: 420);
+
   bool _busy = false;
   bool _leaving = false;
   bool _showGameOver = false;
   String? _continueNote;
   Set<int> _clearingCells = {};
-  Timer? _clearTimer;
+  Map<int, int> _clearingColors = {};
+  Set<int> _landingCells = {};
+  late final AnimationController _clearAnim;
+  Timer? _landTimer;
   int _lastEventSerial = 0;
 
   @override
   void initState() {
     super.initState();
+    _clearAnim = AnimationController(vsync: this, duration: _clearDuration)
+      ..addListener(() {
+        if (mounted) setState(() {});
+      })
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() {
+            _clearingCells = {};
+            _clearingColors = {};
+          });
+        }
+      });
     _c.addListener(_onChanged);
     _showGameOver = _c.isGameOver;
   }
 
   @override
   void dispose() {
-    _clearTimer?.cancel();
+    _landTimer?.cancel();
+    _clearAnim.dispose();
     _c.removeListener(_onChanged);
     _c.dispose();
     super.dispose();
@@ -67,12 +87,18 @@ class _GameScreenState extends State<GameScreen> {
     final event = _c.lastEvent;
     if (event != null && event.serial != _lastEventSerial) {
       _lastEventSerial = event.serial;
+      if (event.placement != null &&
+          (event.kind == BoardEventKind.cleared ||
+              event.kind == BoardEventKind.placed ||
+              event.kind == BoardEventKind.gameOver)) {
+        _playPlacementMotion(event.placement!);
+      }
       if (event.kind == BoardEventKind.cleared && event.placement != null) {
         _playClear(event.placement!);
       }
       if (event.kind == BoardEventKind.gameOver) {
         // Let a clear animation finish first when both happen together.
-        Future<void>.delayed(const Duration(milliseconds: 280), () {
+        Future<void>.delayed(_clearDuration, () {
           if (mounted && _c.isGameOver) setState(() => _showGameOver = true);
         });
       }
@@ -80,18 +106,38 @@ class _GameScreenState extends State<GameScreen> {
     if (mounted) setState(() {});
   }
 
+  void _playPlacementMotion(PlacementResult placement) {
+    final cleared = {
+      for (final c in placement.clearedCells)
+        c.row * BlockBoard.size + c.col,
+    };
+    final landing = {
+      for (final c in placement.filled)
+        c.row * BlockBoard.size + c.col,
+    }..removeAll(cleared);
+    _landTimer?.cancel();
+    setState(() => _landingCells = landing);
+    _landTimer = Timer(_landDuration, () {
+      if (mounted) setState(() => _landingCells = {});
+    });
+  }
+
   void _playClear(PlacementResult placement) {
-    _clearTimer?.cancel();
-    // The board has already emptied the cells; flash their indexes.
+    final cells = <int>{};
+    final colors = <int, int>{};
+    for (var i = 0; i < placement.clearedCells.length; i++) {
+      final c = placement.clearedCells[i];
+      final index = c.row * BlockBoard.size + c.col;
+      cells.add(index);
+      colors[index] = i < placement.clearedColors.length
+          ? placement.clearedColors[i]
+          : placement.piece.colorIndex;
+    }
     setState(() {
-      _clearingCells = {
-        for (final c in placement.clearedCells)
-          c.row * BlockBoard.size + c.col,
-      };
+      _clearingCells = cells;
+      _clearingColors = colors;
     });
-    _clearTimer = Timer(const Duration(milliseconds: 220), () {
-      if (mounted) setState(() => _clearingCells = {});
-    });
+    _clearAnim.forward(from: 0);
   }
 
   Future<void> _openSettings() async {
@@ -234,6 +280,9 @@ class _GameScreenState extends State<GameScreen> {
                           controller: _c,
                           playable: playable,
                           clearingCells: _clearingCells,
+                          clearingColors: _clearingColors,
+                          landingCells: _landingCells,
+                          clearProgress: _clearAnim.value,
                         ),
                       ),
                       BoardCover(
