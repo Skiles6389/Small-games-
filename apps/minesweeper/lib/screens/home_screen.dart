@@ -36,15 +36,22 @@ class HomeScreen extends StatelessWidget {
     await openGame(context, GameController.newGame(services, difficulty));
   }
 
+  /// The picture at the top. (Sized from the screen rather than from the
+  /// space it is given, because the home screen measures its content
+  /// before laying it out.)
+  Widget _hero(BuildContext context) {
+    final width = (MediaQuery.sizeOf(context).width - 48).clamp(220.0, 342.0);
+    return HeroSea(width: width, height: width * 0.56);
+  }
+
   @override
   Widget build(BuildContext context) {
     return GameHomeScreen(
       clock: clock,
       title: gameTitle,
       tagline: _tagline,
-      // The ship on the sea, full-bleed behind the rest of the page.
-      logo: const HeroSea(fill: true, framed: false),
-      scenicHome: true,
+      // The ship on the sea, as wide as the screen allows.
+      logo: _hero(context),
       heading: const _Heading(),
       statsBuilder: (_) => StatsScreen(clock: clock),
       settingsBuilder: (_) => const SettingsScreen(),
@@ -83,56 +90,39 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        boxShadow: [
-          BoxShadow(color: Color(0x99063844), blurRadius: 28, spreadRadius: 6),
-        ],
-      ),
-      child: Column(
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: StencilText(
-              gameTitle,
-              size: 44,
-              letterSpacing: 7,
-              color: Colors.white,
-              cutColor: const Color(0xFF063844),
-            ),
+    return Column(
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: StencilText(gameTitle, size: 40, letterSpacing: 7),
+        ),
+        const SizedBox(height: 4),
+        // Shrinks a little rather than overflow on a narrow screen.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 22, height: 1.5, color: colors.accent),
+              const SizedBox(width: 10),
+              StencilText(
+                gameSubtitle,
+                size: 13,
+                color: colors.accent,
+                letterSpacing: 4,
+              ),
+              const SizedBox(width: 10),
+              Container(width: 22, height: 1.5, color: colors.accent),
+            ],
           ),
-          const SizedBox(height: 4),
-          // Shrinks a little rather than overflow on a narrow screen.
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(width: 22, height: 1.5, color: colors.accent),
-                const SizedBox(width: 10),
-                StencilText(
-                  gameSubtitle,
-                  size: 13,
-                  color: colors.accent,
-                  letterSpacing: 4,
-                  cutColor: const Color(0xFF063844),
-                ),
-                const SizedBox(width: 10),
-                Container(width: 22, height: 1.5, color: colors.accent),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            _tagline,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.92),
-              shadows: const [Shadow(color: Color(0xAA063844), blurRadius: 10)],
-            ),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _tagline,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: colors.textMuted),
+        ),
+      ],
     );
   }
 }

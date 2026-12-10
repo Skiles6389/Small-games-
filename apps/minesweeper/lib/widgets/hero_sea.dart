@@ -19,8 +19,6 @@ class HeroSea extends StatefulWidget {
     this.width = 330,
     this.height = 196,
     this.victory = false,
-    this.fill = false,
-    this.framed = true,
   });
 
   final double width;
@@ -29,12 +27,6 @@ class HeroSea extends StatefulWidget {
   /// True for the picture after a win: every mine has its buoy above it
   /// and the ship fires signal flares.
   final bool victory;
-
-  /// True fills the parent (full-bleed home scene).
-  final bool fill;
-
-  /// False drops the rounded card frame for edge-to-edge home.
-  final bool framed;
 
   @override
   State<HeroSea> createState() => _HeroSeaState();
@@ -75,12 +67,7 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
       return kept;
     }
     final recorder = ui.PictureRecorder();
-    _paintBackdrop(
-      Canvas(recorder)..scale(pixelRatio),
-      size,
-      palette,
-      framed: widget.framed,
-    );
+    _paintBackdrop(Canvas(recorder)..scale(pixelRatio), size, palette);
     final recorded = recorder.endRecording();
     final image = recorded.toImageSync(
       (size.width * pixelRatio).ceil(),
@@ -96,18 +83,20 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
     final palette = NavalPalette.of(colors);
-    Widget seaAt(Size size) {
-      final backdrop = _backdropPicture(
-        size,
-        palette,
-        Object.hash(
-          colors.background,
-          colors.surface,
-          colors.accent,
-          widget.framed,
-        ),
-      );
-      return SizedBox.fromSize(
+    final size = Size(widget.width, widget.height);
+    final backdrop = _backdropPicture(
+      size,
+      palette,
+      Object.hash(colors.background, colors.surface, colors.accent),
+    );
+    return Semantics(
+      label: widget.victory
+          ? 'The warship firing flares among the islands, with every mine '
+                'marked by a buoy'
+          : 'A warship at sea among the islands, with mines below the '
+                'surface',
+      image: true,
+      child: SizedBox.fromSize(
         size: size,
         child: Stack(
           children: [
@@ -120,81 +109,41 @@ class _HeroSeaState extends State<HeroSea> with SingleTickerProviderStateMixin {
             RepaintBoundary(
               child: CustomPaint(
                 size: size,
-                painter: _HeroPainter(
-                  palette,
-                  _time,
-                  victory: widget.victory,
-                  framed: widget.framed,
-                ),
+                painter: _HeroPainter(palette, _time, victory: widget.victory),
               ),
             ),
           ],
         ),
-      );
-    }
-
-    final picture = widget.fill
-        ? LayoutBuilder(
-            builder: (context, constraints) {
-              final w = constraints.maxWidth;
-              final h = constraints.maxHeight;
-              return seaAt(
-                Size(
-                  w.isFinite && w > 0 ? w : widget.width,
-                  h.isFinite && h > 0 ? h : widget.height,
-                ),
-              );
-            },
-          )
-        : seaAt(Size(widget.width, widget.height));
-    return Semantics(
-      label: widget.victory
-          ? 'The warship firing flares among the islands, with every mine '
-                'marked by a buoy'
-          : 'A warship at sea among the islands, with mines below the '
-                'surface',
-      image: true,
-      child: picture,
+      ),
     );
   }
 }
 
 /// The night sky, the islands on the horizon and the water: everything in
 /// the picture that stands still.
-void _paintBackdrop(
-  Canvas canvas,
-  Size size,
-  NavalPalette p, {
-  required bool framed,
-}) => _Backdrop(p, framed: framed).paint(canvas, size);
+void _paintBackdrop(Canvas canvas, Size size, NavalPalette p) =>
+    _Backdrop(p).paint(canvas, size);
 
 class _Backdrop {
-  _Backdrop(this.p, {required this.framed});
+  _Backdrop(this.p);
 
   final NavalPalette p;
-  final bool framed;
 
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
     final sea = h * _seaLevel;
     canvas.save();
-    canvas.clipRRect(_frame(size, framed: framed));
+    canvas.clipRRect(_frame(size));
 
-    // ---- Twilight sky (same layout as before: moon and stars stay) --------
+    // ---- Night sky -------------------------------------------------------
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, sea + 4),
       Paint()
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(0, sea),
-          [
-            Color.lerp(p.abyss, p.deepWater, 0.35)!,
-            Color.lerp(p.deepWater, p.shallowWater, 0.55)!,
-            Color.lerp(p.shallowWater, p.shallowLight, 0.35)!,
-          ],
-          const [0, 0.55, 1],
-        ),
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, sea), [
+          p.abyss,
+          Color.lerp(p.deepWater, p.shallowWater, 0.35)!,
+        ]),
     );
     for (var k = 0; k < 26; k++) {
       canvas.drawCircle(
@@ -355,9 +304,8 @@ Offset _lighthouse(Size size) =>
 /// Where the waterline is, as a share of the picture's height.
 const _seaLevel = 0.47;
 
-RRect _frame(Size size, {required bool framed}) => framed
-    ? RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18))
-    : RRect.fromRectAndRadius(Offset.zero & size, Radius.zero);
+RRect _frame(Size size) =>
+    RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18));
 
 Offset _moon(Size size) =>
     Offset(size.width * 0.83, size.height * _seaLevel * 0.34);
@@ -365,20 +313,19 @@ Offset _moon(Size size) =>
 /// Everything in the picture that moves: moonlight on the water, the
 /// sonar, the mines on their chains, the ship and the waves.
 class _HeroPainter extends CustomPainter {
-  _HeroPainter(this.p, this.time, {required this.victory, required this.framed})
+  _HeroPainter(this.p, this.time, {required this.victory})
     : super(repaint: time);
 
   final NavalPalette p;
   final ValueListenable<double> time;
   final bool victory;
-  final bool framed;
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = time.value;
     final w = size.width;
     final h = size.height;
-    final frame = _frame(size, framed: framed);
+    final frame = _frame(size);
     final sea = h * _seaLevel;
     final moon = _moon(size);
     canvas.save();
@@ -550,15 +497,13 @@ class _HeroPainter extends CustomPainter {
     }
 
     canvas.restore();
-    if (framed) {
-      canvas.drawRRect(
-        frame.deflate(1),
-        Paint()
-          ..color = p.frame
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
+    canvas.drawRRect(
+      frame.deflate(1),
+      Paint()
+        ..color = p.frame
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
   }
 
   /// The ship from the side, drawn around (0, 0) at the middle of her

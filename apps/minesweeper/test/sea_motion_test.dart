@@ -41,7 +41,6 @@ void main() {
     final services = GameServices.inMemory(
       gameId: MineBoardGenerator.gameId,
       ownSettings: true,
-      themes: CalmThemes.caribbean,
     );
     await services.settings.setTutorialSeen(true);
     await services.settings.setReduceMotion(reduceMotion);
@@ -80,7 +79,6 @@ void main() {
     final services = GameServices.inMemory(
       gameId: MineBoardGenerator.gameId,
       ownSettings: true,
-      themes: CalmThemes.caribbean,
     );
     await services.settings.setTutorialSeen(true);
     await tester.pumpWidget(

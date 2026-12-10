@@ -99,20 +99,6 @@ class CalmColors extends ThemeExtension<CalmColors> {
     error: Color(0xFFF28B9B),
   );
 
-  /// Tropical lagoon: teal water and a warm sun accent. Dark enough for
-  /// the shared chrome, brighter than [calm]'s navy.
-  static const lagoon = CalmColors(
-    background: Color(0xFF063844),
-    surface: Color(0xFF0A4C58),
-    surfaceHigh: Color(0xFF12656F),
-    gridLine: Color(0xFF1B8088),
-    boxLine: Color(0xFF46C4C8),
-    text: Color(0xFFF4FFFD),
-    textMuted: Color(0xFFA9D6D8),
-    accent: Color(0xFFFFD36A),
-    error: Color(0xFFF08A7A),
-  );
-
   /// A rainy day seen from indoors: soft blue-grey, with the board and
   /// the cards a shade darker than the window behind them, so that digits
   /// stand out at least as well as in [calm].
@@ -273,13 +259,6 @@ class CalmThemes {
     colors: CalmColors.ember,
   );
 
-  /// Bright Caribbean water: Minefield's own look.
-  static const lagoon = CalmThemeOption(
-    id: 'lagoon',
-    name: 'Lagoon',
-    colors: CalmColors.lagoon,
-  );
-
   /// The look a game starts with unless it says otherwise.
   static const standard = midnight;
 
@@ -292,14 +271,9 @@ class CalmThemes {
   /// and the shared ones stay on offer.
   static const rainy = [rain, midnight, forest, dusk, ember];
 
-  /// Minefield: tropical water first, dusk kept as an evening accent.
-  static const caribbean = [lagoon, midnight, forest, dusk, ember];
-
-  static const _catalog = [rain, lagoon, midnight, forest, dusk, ember];
-
   /// The theme with [id], or the standard one if the id is unknown.
   static CalmThemeOption byId(String? id) =>
-      _catalog.firstWhere((t) => t.id == id, orElse: () => standard);
+      rainy.firstWhere((t) => t.id == id, orElse: () => standard);
 }
 
 /// Builds the app-wide [ThemeData] from [CalmColors].

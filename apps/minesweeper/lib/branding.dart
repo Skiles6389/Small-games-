@@ -35,4 +35,5 @@ const gameFullTitle = '$gameTitle: $gameSubtitle';
 
 /// One line for browsers and app listings.
 const gameDescription =
-    'A tropical minesweeper at sea. Mark every mine and keep the ship safe.';
+    'A calm, dark-mode minesweeper at sea. Mark every mine and keep the '
+    'ship safe.';
