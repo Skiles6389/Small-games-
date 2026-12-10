@@ -54,12 +54,10 @@ void main() {
   _rewrite('android/app/src/main/AndroidManifest.xml', {
     RegExp('android:label="[^"]*"'): (_) => 'android:label="${_xml(title)}"',
   });
-  _rewrite('ios/Runner/Info.plist', {
-    RegExp(r'(<key>CFBundleDisplayName</key>\s*<string>)[^<]*(</string>)'): (
-      m,
-    ) => '${m[1]}${_xml(title)}${m[2]}',
-    RegExp(r'(<key>CFBundleName</key>\s*<string>)[^<]*(</string>)'): (m) =>
-        '${m[1]}${_xml(title)}${m[2]}',
+  // Info.plist reads $(APP_DISPLAY_NAME) from Store.xcconfig.
+  _rewrite('ios/Flutter/Store.xcconfig', {
+    RegExp(r'^APP_DISPLAY_NAME = .*$', multiLine: true): (_) =>
+        'APP_DISPLAY_NAME = $title',
   });
   _rewrite('web/index.html', {
     RegExp('<title>[^<]*</title>'): (_) => '<title>${_xml(full)}</title>',

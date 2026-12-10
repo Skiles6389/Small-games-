@@ -51,6 +51,9 @@ jobs:
       - name: Check the Minefield App Store Connect helper
         working-directory: apps/minesweeper
         run: python3 tool/testflight/test_asc_team_id.py
+      - name: Check the Block Drop App Store Connect helper
+        working-directory: apps/blocks
+        run: python3 tool/testflight/test_asc_team_id.py
 
   # The phone builds pull in Google's ads SDK, which the web build leaves
   # out. These two jobs make sure both apps still compile.
@@ -118,6 +121,14 @@ jobs:
           version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
           build=$(sed -n 's/^version: [0-9.]*+\([0-9]*\).*/\1/p' pubspec.yaml)
           tool/testflight/check_archive.sh build/ios/archive/Runner.xcarchive "$bundle_id" "$version" "$build"
-      - name: Build the Block Drop iOS app (debug, unsigned)
+      # Block Drop release archive, unsigned: same content checks as Minefield.
+      - name: Build the Block Drop iOS app (release archive, unsigned)
         working-directory: apps/blocks
-        run: flutter build ios --debug --no-codesign
+        run: flutter build ipa --release --no-codesign
+      - name: Check the Block Drop archive
+        working-directory: apps/blocks
+        run: |
+          bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
+          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          build=$(sed -n 's/^version: [0-9.]*+\([0-9]*\).*/\1/p' pubspec.yaml)
+          tool/testflight/check_archive.sh build/ios/archive/Runner.xcarchive "$bundle_id" "$version" "$build"
