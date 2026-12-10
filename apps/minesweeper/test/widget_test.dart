@@ -33,6 +33,7 @@ GameServices freshInstall({AdService? ads}) {
     return GameServices.inMemory(
       gameId: MineBoardGenerator.gameId,
       ownSettings: true,
+      themes: CalmThemes.caribbean,
     );
   }
   final store = MemoryStore();
@@ -43,6 +44,7 @@ GameServices freshInstall({AdService? ads}) {
     purchases: FakePurchaseService(store),
     haptics: RecordingHaptics(),
     ownSettings: true,
+    themes: CalmThemes.caribbean,
   );
 }
 

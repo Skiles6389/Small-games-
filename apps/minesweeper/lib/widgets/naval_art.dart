@@ -159,17 +159,17 @@ class NavalPalette {
 
   // ---- Water ---------------------------------------------------------------
 
-  // Open-sea blues and teals. The theme's own colors are close to black,
-  // and a sea that dark reads as a night sky; these lift it.
-  static const _oceanAbyss = Color(0xFF0E2A47);
-  static const _oceanDeep = Color(0xFF1B4A7A);
-  static const _oceanDeepLow = Color(0xFF173F6A);
-  static const _oceanMark = Color(0xFF5A90BE);
-  static const _oceanShallow = Color(0xFF2A7896);
-  static const _oceanShallowLight = Color(0xFF5DB4C4);
+  // Caribbean turquoise. The theme still tints it, but the water stays
+  // sunny aqua rather than navy.
+  static const _oceanAbyss = Color(0xFF0A6A78);
+  static const _oceanDeep = Color(0xFF0E8A9A);
+  static const _oceanDeepLow = Color(0xFF0C7C8A);
+  static const _oceanMark = Color(0xFF6ED4D0);
+  static const _oceanShallow = Color(0xFF1FB8B4);
+  static const _oceanShallowLight = Color(0xFF5EDCD4);
 
   /// How much of the sea's color is sea blue rather than the theme's.
-  static const _oceanShare = 0.62;
+  static const _oceanShare = 0.74;
 
   static Color _sea(Color fromTheme, Color ocean) =>
       Color.lerp(fromTheme, ocean, _oceanShare)!;
@@ -183,8 +183,8 @@ class NavalPalette {
 
   /// How strongly the water is lit around the ship, and how much it
   /// darkens towards the edges of the board.
-  static const seaLight = 0.18;
-  static const seaShade = 0.14;
+  static const seaLight = 0.22;
+  static const seaShade = 0.12;
 
   /// The gaps between tiles of deep water.
   final Color abyss;
@@ -329,12 +329,19 @@ class NavalPalette {
       7 => text,
       _ => const Color(0xFFC3CAD8),
     };
-    var color = base;
-    for (var k = 1; k <= 20; k++) {
-      if (contrast(color, litWater) >= numberContrast) break;
-      color = Color.lerp(base, Colors.white, k / 20)!;
+    Color towards(Color target) {
+      var color = base;
+      for (var k = 1; k <= 20; k++) {
+        if (contrast(color, litWater) >= numberContrast) return color;
+        color = Color.lerp(base, target, k / 20)!;
+      }
+      return color;
     }
-    return color;
+
+    final light = towards(Colors.white);
+    if (contrast(light, litWater) >= numberContrast) return light;
+    // Bright tropical water needs dark digits, not paler ones.
+    return towards(const Color(0xFF102028));
   }();
 
   /// The WCAG contrast ratio between two colors (1 = none, 21 = black on

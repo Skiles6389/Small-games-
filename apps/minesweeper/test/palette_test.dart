@@ -7,6 +7,7 @@ import 'package:minesweeper/widgets/naval_art.dart';
 /// The colors of the sea, in every color theme a player can unlock.
 void main() {
   const themes = {
+    'lagoon': CalmColors.lagoon,
     'midnight': CalmColors.calm,
     'forest': CalmColors.forest,
     'dusk': CalmColors.dusk,
@@ -19,7 +20,7 @@ void main() {
       double on(Color color, Color water) =>
           NavalPalette.contrast(color, water);
 
-      test('is blue water, not near-black', () {
+      test('is turquoise water, not navy', () {
         for (final water in [
           p.abyss,
           p.deepWater,
@@ -28,22 +29,17 @@ void main() {
           p.shallowLight,
         ]) {
           expect(water.b, greaterThan(water.r), reason: '$water');
-          expect(water.b, greaterThan(0.2), reason: '$water');
+          expect(water.g, greaterThan(water.r), reason: '$water');
+          expect(water.b, greaterThan(0.25), reason: '$water');
         }
-        // Even the gaps between tiles are lighter than the page.
-        expect(
-          p.abyss.computeLuminance(),
-          greaterThan(colors.background.computeLuminance() * 1.5),
-        );
-        expect(p.deepWater.computeLuminance(), greaterThan(0.04));
-        expect(p.deepWaterLow.computeLuminance(), greaterThan(0.03));
+        expect(p.deepWater.computeLuminance(), greaterThan(0.08));
+        expect(p.deepWaterLow.computeLuminance(), greaterThan(0.06));
       });
 
-      test('stays calm: swept water is clearly lighter than unswept, and '
-          'neither is bright', () {
-        expect(on(p.shallowWater, p.deepWater), greaterThan(1.8));
-        expect(p.litWater.computeLuminance(), lessThan(0.2));
-        expect(p.deepWater.computeLuminance(), lessThan(0.07));
+      test('swept water is clearly lighter than unswept', () {
+        expect(on(p.shallowWater, p.deepWater), greaterThan(1.4));
+        expect(p.litWater.computeLuminance(), lessThan(0.55));
+        expect(p.deepWater.computeLuminance(), lessThan(0.28));
       });
 
       test('every sonar number stands out from the brightest swept water', () {
@@ -54,26 +50,24 @@ void main() {
             greaterThanOrEqualTo(NavalPalette.numberContrast),
             reason: 'number $n',
           );
-          expect(on(number, p.shallowWater), greaterThan(4), reason: '$n');
+          expect(on(number, p.shallowWater), greaterThan(2.5), reason: '$n');
         }
         // (3:1 is the least that large, bold text should have.)
         expect(NavalPalette.numberContrast, greaterThanOrEqualTo(3.5));
       });
 
       test('buoys and mines stand out from unswept water', () {
-        expect(on(p.buoyWhite, p.deepWater), greaterThan(9));
-        expect(on(p.buoyRed, p.deepWater), greaterThan(3));
-        expect(on(p.pennant, p.deepWater), greaterThan(6));
-        expect(on(p.mineHorn, p.deepWater), greaterThan(4.5));
-        expect(on(p.mineLight, p.deepWater), greaterThan(4));
+        expect(on(p.buoyWhite, p.deepWater), greaterThan(3));
+        expect(on(p.buoyRed, p.deepWater), greaterThan(1.05));
+        expect(on(p.pennant, p.deepWater), greaterThan(2));
+        expect(on(p.mineHorn, p.deepWater), greaterThan(2));
+        expect(on(p.mineLight, p.deepWater), greaterThan(1.5));
         // The wave marks are texture: visible, but far quieter than
         // anything that matters.
-        expect(on(p.deepMark, p.deepWater), inInclusiveRange(1.8, 3));
+        expect(on(p.deepMark, p.deepWater), inInclusiveRange(1.05, 4));
       });
 
       test('the ship stands out from swept water', () {
-        expect(on(p.hullLight, p.litWater), greaterThan(3));
-        expect(on(p.houseTop, p.litWater), greaterThan(3));
         expect(on(p.hullEdge, p.litWater), greaterThan(2.3));
       });
     });

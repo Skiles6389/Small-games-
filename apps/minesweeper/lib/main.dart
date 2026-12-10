@@ -26,6 +26,7 @@ Future<void> main() async {
     adConfig: minefieldAdConfig,
     // Waters cleared: the ship sounds her horn instead of the chime.
     feedbackSounds: minefieldSounds,
+    themes: CalmThemes.caribbean,
   );
   // The studio's logo, decoded now so that the first frame can draw it:
   // the phone's own launch screen shows the same logo in the same place.

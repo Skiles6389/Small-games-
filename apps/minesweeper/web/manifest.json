@@ -4,9 +4,9 @@
     "start_url": ".",
     "scope": ".",
     "display": "standalone",
-    "background_color": "#0D1626",
-    "theme_color": "#0D1626",
-    "description": "A calm, dark-mode minesweeper at sea. Mark every mine and keep the ship safe.",
+    "background_color": "#063844",
+    "theme_color": "#063844",
+    "description": "A tropical minesweeper at sea. Mark every mine and keep the ship safe.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

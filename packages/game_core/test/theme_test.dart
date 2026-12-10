@@ -28,6 +28,7 @@ void main() {
 
   test('an unknown theme id falls back to the standard look', () {
     expect(CalmThemes.byId('dusk'), CalmThemes.dusk);
+    expect(CalmThemes.byId('lagoon'), CalmThemes.lagoon);
     expect(CalmThemes.byId('neon'), CalmThemes.standard);
     expect(CalmThemes.byId(null), CalmThemes.standard);
   });

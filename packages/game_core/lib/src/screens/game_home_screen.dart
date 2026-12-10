@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../daily/streak_calendar.dart';
@@ -30,6 +32,7 @@ class GameHomeScreen extends StatefulWidget {
     this.dailyTitle = 'Daily puzzle',
     this.dailyDoneText = 'Solved today · come back tomorrow',
     this.heading,
+    this.scenicHome = false,
   });
 
   final DateTime Function() clock;
@@ -40,7 +43,8 @@ class GameHomeScreen extends StatefulWidget {
   /// One quiet line under the name.
   final String tagline;
 
-  /// A small picture above the name.
+  /// A picture of the game. On a scenic home this fills the page; otherwise
+  /// it sits above the name.
   final Widget logo;
 
   final WidgetBuilder statsBuilder;
@@ -73,6 +77,11 @@ class GameHomeScreen extends StatefulWidget {
   /// The game's name in its own lettering. Shown instead of [title] and
   /// [tagline] when given.
   final Widget? heading;
+
+  /// True lays [logo] full-bleed behind the rest of the page (under the
+  /// status bar too) and sits [heading] on it as one lockup. The streak,
+  /// daily card and play buttons rest on frosted panels over the scene.
+  final bool scenicHome;
 
   @override
   State<GameHomeScreen> createState() => _GameHomeScreenState();
@@ -118,79 +127,79 @@ class _GameHomeScreenState extends State<GameHomeScreen> {
     final dailySeconds = widget.dailyInProgressSeconds(context, today);
     Future<void> newGame() => _run(() => widget.onNewGame(context));
 
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    final heading =
+        widget.heading ??
+        Column(
           children: [
-            IconButton(
-              tooltip: 'Statistics',
-              icon: const Icon(Icons.bar_chart_rounded),
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute<void>(builder: widget.statsBuilder)),
+            Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.displaySmall?.copyWith(
+                fontWeight: FontWeight.w300,
+                letterSpacing: 2,
+              ),
             ),
-            IconButton(
-              tooltip: 'Daily streak',
-              icon: const Icon(Icons.calendar_month_rounded),
-              onPressed: _openStreak,
-            ),
-            const Spacer(),
-            IconButton(
-              tooltip: 'Settings',
-              icon: const Icon(Icons.tune_rounded),
-              onPressed: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: widget.settingsBuilder),
-                );
-                if (mounted) setState(() {});
-              },
+            const SizedBox(height: 6),
+            Text(
+              widget.tagline,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.textMuted),
             ),
           ],
+        );
+
+    final tools = Row(
+      children: [
+        _HomeIconButton(
+          tooltip: 'Statistics',
+          icon: Icons.bar_chart_rounded,
+          frosted: widget.scenicHome,
+          onPressed: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: widget.statsBuilder)),
         ),
-        const Spacer(flex: 2),
-        Center(child: widget.logo),
-        const SizedBox(height: 20),
-        if (widget.heading != null)
-          widget.heading!
-        else ...[
-          Text(
-            widget.title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.displaySmall?.copyWith(
-              fontWeight: FontWeight.w300,
-              letterSpacing: 2,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            widget.tagline,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.textMuted),
-          ),
-        ],
-        const Spacer(flex: 2),
-        const SizedBox(height: 20),
-        StreakCounter(today: today, onTap: _openRewards),
-        const SizedBox(height: 12),
-        ListenableBuilder(
-          listenable: services.streak,
-          builder: (context, _) {
-            final completed = services.streak.isCompleted(today);
-            return DailyCard(
-              title: widget.dailyTitle,
-              completedText: widget.dailyDoneText,
-              date: today,
-              completed: completed,
-              inProgressSeconds: dailySeconds,
-              // A finished daily game is not replayed; show the calendar
-              // it was added to instead.
-              onTap: completed
-                  ? _openStreak
-                  : () => _run(() => widget.onOpenDaily(context, today)),
-            );
+        _HomeIconButton(
+          tooltip: 'Daily streak',
+          icon: Icons.calendar_month_rounded,
+          frosted: widget.scenicHome,
+          onPressed: _openStreak,
+        ),
+        const Spacer(),
+        _HomeIconButton(
+          tooltip: 'Settings',
+          icon: Icons.tune_rounded,
+          frosted: widget.scenicHome,
+          onPressed: () async {
+            await Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: widget.settingsBuilder));
+            if (mounted) setState(() {});
           },
         ),
-        const SizedBox(height: 16),
+      ],
+    );
+
+    final daily = ListenableBuilder(
+      listenable: services.streak,
+      builder: (context, _) {
+        final completed = services.streak.isCompleted(today);
+        return DailyCard(
+          title: widget.dailyTitle,
+          completedText: widget.dailyDoneText,
+          date: today,
+          completed: completed,
+          inProgressSeconds: dailySeconds,
+          // A finished daily game is not replayed; show the calendar
+          // it was added to instead.
+          onTap: completed
+              ? _openStreak
+              : () => _run(() => widget.onOpenDaily(context, today)),
+        );
+      },
+    );
+
+    final play = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (saved != null) ...[
           FilledButton(
             onPressed: () => _run(() => widget.onContinue(context)),
@@ -200,10 +209,53 @@ class _GameHomeScreenState extends State<GameHomeScreen> {
           OutlinedButton(onPressed: newGame, child: const Text('New game')),
         ] else
           FilledButton(onPressed: newGame, child: const Text('New game')),
-        const Spacer(),
-        const SizedBox(height: 12),
       ],
     );
+
+    Widget scrollable(Widget child) => LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: IntrinsicHeight(child: child),
+        ),
+      ),
+    );
+
+    if (widget.scenicHome) {
+      final panel = (Widget child) => _FrostPanel(child: child);
+      return CalmScaffold(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(child: widget.logo),
+            const Positioned.fill(child: _ScenicShade()),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: scrollable(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      tools,
+                      const SizedBox(height: 12),
+                      heading,
+                      const Spacer(flex: 5),
+                      panel(StreakCounter(today: today, onTap: _openRewards)),
+                      const SizedBox(height: 12),
+                      panel(daily),
+                      const SizedBox(height: 16),
+                      play,
+                      const Spacer(),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return CalmScaffold(
       body: SafeArea(
@@ -211,13 +263,120 @@ class _GameHomeScreenState extends State<GameHomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           // Spreads out on tall screens; scrolls instead of overflowing on
           // short ones or with larger text.
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(child: content),
-              ),
+          child: scrollable(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                tools,
+                const Spacer(flex: 2),
+                Center(child: widget.logo),
+                const SizedBox(height: 20),
+                heading,
+                const Spacer(flex: 2),
+                const SizedBox(height: 20),
+                StreakCounter(today: today, onTap: _openRewards),
+                const SizedBox(height: 12),
+                daily,
+                const SizedBox(height: 16),
+                play,
+                const Spacer(),
+                const SizedBox(height: 12),
+              ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeIconButton extends StatelessWidget {
+  const _HomeIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    required this.frosted,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool frosted;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon, color: frosted ? Colors.white : null),
+      onPressed: onPressed,
+    );
+    if (!frosted) return button;
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: ColoredBox(
+          color: Colors.black.withValues(alpha: 0.28),
+          child: button,
+        ),
+      ),
+    );
+  }
+}
+
+/// A translucent panel so home-screen controls stay readable on a
+/// full-bleed picture.
+class _FrostPanel extends StatelessWidget {
+  const _FrostPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CalmColors.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface.withValues(alpha: 0.58),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.text.withValues(alpha: 0.16)),
+          ),
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              cardTheme: Theme.of(context).cardTheme
+                  .copyWith(color: Colors.transparent, margin: EdgeInsets.zero),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Darkens the lower part of a scenic home so the panels sit on water
+/// that is a little quieter.
+class _ScenicShade extends StatelessWidget {
+  const _ScenicShade();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = CalmColors.of(context);
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              Colors.transparent,
+              colors.background.withValues(alpha: 0.22),
+              colors.background.withValues(alpha: 0.62),
+            ],
+            stops: const [0, 0.42, 0.68, 1],
           ),
         ),
       ),
