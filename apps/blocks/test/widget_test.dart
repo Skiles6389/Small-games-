@@ -1,6 +1,7 @@
 import 'package:blocks/app.dart';
 import 'package:blocks/branding.dart';
 import 'package:blocks/game/block_game.dart';
+import 'package:blocks/theme/neon_arcade.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ Future<GameServices> returningPlayer({KeyValueStore? store}) async {
     gameId: BlockGame.gameId,
     store: store,
     ownSettings: true,
+    themes: blocksThemes,
   );
   await services.settings.setTutorialSeen(true);
   return services;
@@ -42,7 +44,7 @@ void main() {
     await tester.pumpWidget(BlocksApp(services: services));
     await settleBriefly(tester);
 
-    expect(find.text(gameTitle), findsWidgets);
+    expect(find.text(gameTitle.toUpperCase()), findsWidgets);
     expect(find.textContaining('Best'), findsOneWidget);
     expect(find.text('New game'), findsOneWidget);
     expect(find.byTooltip('Statistics'), findsOneWidget);

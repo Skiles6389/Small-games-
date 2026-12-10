@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:blocks/app.dart';
 import 'package:blocks/game/block_game.dart';
+import 'package:blocks/theme/neon_arcade.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ void main() {
     final services = GameServices.inMemory(
       gameId: BlockGame.gameId,
       ownSettings: true,
+      themes: blocksThemes,
     );
     await services.settings.setTutorialSeen(true);
     return services;

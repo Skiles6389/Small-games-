@@ -1,10 +1,11 @@
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/neon_arcade.dart';
 import 'block_colors.dart';
 import 'jelly_brick.dart';
 
-/// A small colorful jelly mark for the home screen logo slot.
+/// A small neon jelly mark for the home screen logo slot.
 class BlockMark extends StatelessWidget {
   const BlockMark({super.key, this.size = 96});
 
@@ -19,7 +20,7 @@ class BlockMark extends StatelessWidget {
     Widget brick(int color) => SizedBox(
       width: cell,
       height: cell,
-      child: JellyBrick(color: palette.of(color), depth: 1.2),
+      child: JellyBrick(color: palette.of(color), depth: 1.25),
     );
 
     return SizedBox(
@@ -32,9 +33,19 @@ class BlockMark extends StatelessWidget {
             width: size * 0.92,
             height: size * 0.92,
             decoration: BoxDecoration(
-              color: colors.surface,
+              color: colors.surface.withValues(alpha: 0.9),
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: colors.boxLine, width: 2),
+              border: Border.all(color: NeonArcade.hotPink, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: NeonArcade.hotPink.withValues(alpha: 0.4),
+                  blurRadius: 16,
+                ),
+                BoxShadow(
+                  color: NeonArcade.violet.withValues(alpha: 0.25),
+                  blurRadius: 24,
+                ),
+              ],
             ),
           ),
           // A playful T-shaped jelly cluster.
