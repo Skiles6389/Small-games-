@@ -1,12 +1,14 @@
 # Small Games
 
 A family of small, calm mobile puzzle games built with [Flutter](https://flutter.dev).
-There are two so far, built from the same shared building blocks:
+There are three so far, built from the same shared building blocks:
 
 - **Sudoku**
 - **Minefield: Naval Sweep** (a working title): minesweeper at sea. Your
   ship sits in the middle of a minefield; mark every mine with a buoy to
   keep it safe.
+- **Block Drop** (a working title): an 8×8 block-placement puzzle. Fit
+  colorful pieces, clear rows and columns, and chase a high score.
 
 Nonograms, 2048, word puzzles and solitaire can follow the same way.
 
@@ -29,6 +31,7 @@ listed under [Sudoku: getting it into the App Store](#sudoku-getting-it-into-the
 | --- | --- |
 | Sudoku | **<https://skiles6389.github.io/Small-games-/>** |
 | Minefield: Naval Sweep | **<https://skiles6389.github.io/Small-games-/minesweeper/>** |
+| Block Drop | **<https://skiles6389.github.io/Small-games-/blocks/>** |
 
 They work in any modern phone or desktop browser. Open one in your phone's
 browser. To make it feel like an app, use *Share → Add to Home Screen*
@@ -38,7 +41,7 @@ stats and streak are saved in that browser, separately for each game.
 Sudoku keeps the address it has always had. Each further game is published
 in a folder of its own next to it.
 
-Every push to `main` rebuilds and republishes both automatically. The workflow
+Every push to `main` rebuilds and republishes them automatically. The workflow
 is `.github/workflows/deploy-pages.yml`, and you can also run it by hand from
 the repo's *Actions* tab → *Deploy playtest to GitHub Pages* → *Run workflow*.
 After a deploy, a page that is already open may need a refresh to show the
@@ -101,17 +104,28 @@ Small-games-/
     │   │                           helpers of the TestFlight workflow
     │   ├── test/                   unit + widget tests
     │   └── web/  android/  ios/    platform folders made by Flutter
-    └── minesweeper/          ← Minefield: Naval Sweep
+    ├── minesweeper/          ← Minefield: Naval Sweep
+    │   ├── lib/
+    │   │   ├── branding.dart       the game's name (the one place to rename it)
+    │   │   ├── ad_config.dart      its ad ids (test ids for now)
+    │   │   ├── engine/             board sizes, mine laying, the no-guess solver
+    │   │   ├── game/               game rules, buoys, extra life, timer, saving
+    │   │   ├── scenery/            the islands round the minefield
+    │   │   ├── screens/            game screen, tutorial cards, and thin wrappers
+    │   │   │                       around the shared home/settings/stats/win screens
+    │   │   └── widgets/            the sea, the ship, mines, buoys, explosions,
+    │   │                           the home picture, hull-plate panels and buttons
+    │   ├── test/                   unit + widget tests
+    │   ├── tool/                   copies the game's name into the platform files
+    │   └── web/  android/  ios/    platform folders made by Flutter
+    └── blocks/               ← Block Drop (working title)
         ├── lib/
         │   ├── branding.dart       the game's name (the one place to rename it)
         │   ├── ad_config.dart      its ad ids (test ids for now)
-        │   ├── engine/             board sizes, mine laying, the no-guess solver
-        │   ├── game/               game rules, buoys, extra life, timer, saving
-        │   ├── scenery/            the islands round the minefield
-        │   ├── screens/            game screen, tutorial cards, and thin wrappers
-        │   │                       around the shared home/settings/stats/win screens
-        │   └── widgets/            the sea, the ship, mines, buoys, explosions,
-        │                           the home picture, hull-plate panels and buttons
+        │   ├── engine/             pieces, 8×8 board, line clears, scoring
+        │   ├── game/               tray, continue, high scores, saving
+        │   ├── screens/            game screen, tutorial, home/settings/stats wrappers
+        │   └── widgets/            board, tray, drag preview, home mark
         ├── test/                   unit + widget tests
         ├── tool/                   copies the game's name into the platform files
         └── web/  android/  ios/    platform folders made by Flutter
@@ -143,7 +157,7 @@ If only one game needs it, it stays in that game's folder.
 The quickest way to try changes:
 
 ```bash
-cd apps/sudoku          # or: cd apps/minesweeper
+cd apps/sudoku          # or: cd apps/minesweeper / apps/blocks
 flutter run -d chrome
 ```
 
@@ -161,7 +175,7 @@ pauses. With a mouse, click to sweep and click-and-hold to drop a buoy.
 ### Make a web build you can share
 
 ```bash
-cd apps/sudoku          # or: cd apps/minesweeper
+cd apps/sudoku          # or: cd apps/minesweeper / apps/blocks
 flutter build web
 cd build/web
 python3 -m http.server 8080

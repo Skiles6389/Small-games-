@@ -12,3 +12,4 @@ workspace:
   - packages/game_core
   - apps/sudoku
   - apps/minesweeper
+  - apps/blocks

@@ -33,6 +33,12 @@ jobs:
           flutter analyze
           flutter test
           flutter build web --release
+      - name: Block Drop app
+        working-directory: apps/blocks
+        run: |
+          flutter analyze
+          flutter test
+          flutter build web --release
       # The daily board must come out the same in a browser as on a phone.
       - name: Minefield boards in a browser
         working-directory: apps/minesweeper
@@ -67,6 +73,9 @@ jobs:
         run: flutter build apk --debug
       - name: Build the Minefield Android app (debug)
         working-directory: apps/minesweeper
+        run: flutter build apk --debug
+      - name: Build the Block Drop Android app (debug)
+        working-directory: apps/blocks
         run: flutter build apk --debug
 
   ios:
@@ -109,3 +118,6 @@ jobs:
           version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
           build=$(sed -n 's/^version: [0-9.]*+\([0-9]*\).*/\1/p' pubspec.yaml)
           tool/testflight/check_archive.sh build/ios/archive/Runner.xcarchive "$bundle_id" "$version" "$build"
+      - name: Build the Block Drop iOS app (debug, unsigned)
+        working-directory: apps/blocks
+        run: flutter build ios --debug --no-codesign
