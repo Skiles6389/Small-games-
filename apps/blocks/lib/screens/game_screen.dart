@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../branding.dart';
 import '../engine/board.dart';
 import '../game/game_controller.dart';
+import '../theme/neon_arcade.dart';
 import '../widgets/block_board_view.dart';
 import 'navigation.dart';
 import 'settings_screen.dart';
@@ -329,35 +330,57 @@ class _ScoreChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.gridLine),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              color: colors.textMuted,
-              fontSize: 11,
-              letterSpacing: 1.1,
-            ),
+    final neon = accent || emphasize;
+    final valueColor = accent
+        ? NeonArcade.cyan
+        : (emphasize ? NeonArcade.hotPink : colors.text);
+    return Transform(
+      transform: Matrix4.skewX(-0.08),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: colors.surface.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(
+            color: neon
+                ? NeonArcade.hotPink.withValues(alpha: 0.9)
+                : NeonArcade.violet.withValues(alpha: 0.65),
+            width: 1.5,
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: emphasize ? 22 : 18,
-              fontWeight: FontWeight.w600,
-              color: accent ? colors.accent : colors.text,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          boxShadow: [
+            BoxShadow(
+              color: (neon ? NeonArcade.hotPink : NeonArcade.violet)
+                  .withValues(alpha: 0.35),
+              blurRadius: 10,
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label.toUpperCase(),
+              style: NeonArcade.display(
+                fontSize: 10,
+                weight: FontWeight.w600,
+                color: colors.textMuted,
+                letterSpacing: 1.6,
+                shadows: const [],
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: NeonArcade.display(
+                fontSize: emphasize ? 22 : 18,
+                color: valueColor,
+                letterSpacing: 1.2,
+              ).copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -398,8 +421,11 @@ class _ResultsOverlay extends StatelessWidget {
         Text(
           texts.title,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w300),
+          style: NeonArcade.display(
+            fontSize: 24,
+            color: NeonArcade.hotPink,
+            letterSpacing: 1.6,
+          ),
         ),
         const SizedBox(height: 14),
         ResultsCard(

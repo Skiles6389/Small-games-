@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ad_config.dart';
 import 'app.dart';
 import 'game/block_game.dart';
+import 'theme/neon_arcade.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,7 @@ Future<void> main() async {
     // it keeps its settings under its own name.
     ownSettings: true,
     adConfig: blocksAdConfig,
+    themes: blocksThemes,
   );
   // The studio's logo, decoded now so that the first frame can draw it:
   // the phone's own launch screen shows the same logo in the same place.

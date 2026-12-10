@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../branding.dart';
 import '../game/game_controller.dart';
+import '../theme/neon_arcade.dart';
 import '../widgets/block_mark.dart';
 import 'navigation.dart';
 import 'settings_screen.dart';
@@ -70,34 +71,38 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
-    final theme = Theme.of(context);
     return Column(
       children: [
         Text(
-          gameTitle,
+          gameTitle.toUpperCase(),
           textAlign: TextAlign.center,
-          style: theme.textTheme.displaySmall?.copyWith(
-            fontWeight: FontWeight.w300,
-            letterSpacing: 2,
+          style: NeonArcade.display(
+            fontSize: 30,
+            letterSpacing: 3.2,
+            color: NeonArcade.hotPink,
           ),
         ),
         const SizedBox(height: 6),
         Text(
           'Fit. Clear. Combo.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: colors.textMuted),
+          style: NeonArcade.display(
+            fontSize: 13,
+            weight: FontWeight.w500,
+            color: colors.textMuted,
+            letterSpacing: 2,
+            shadows: const [],
+          ),
         ),
         const SizedBox(height: 14),
         Text(
           'Best  $bestScore',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: colors.accent,
+          style: NeonArcade.display(
             fontSize: 18,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 1.2,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+            color: NeonArcade.cyan,
+            letterSpacing: 1.4,
+          ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         ),
       ],
     );

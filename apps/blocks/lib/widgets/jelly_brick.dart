@@ -61,9 +61,26 @@ class JellyBrickPainter extends CustomPainter {
     final rect = Rect.fromLTWH(0, 0, w, h);
     final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
 
-    // Soft contact shadow under the jelly (no MaskFilter — stays fast on
-    // phones/web and doesn't hang headless golden captures).
-    if (depth > 0.2) {
+    // Soft neon outer glow (no MaskFilter — stays fast on phones/web and
+    // doesn't hang headless golden captures).
+    if (depth > 0.2 && opacity > 0.2) {
+      final glowRect = Rect.fromLTWH(
+        -w * 0.12,
+        -h * 0.08,
+        w * 1.24,
+        h * 1.24,
+      );
+      final neonGlow = Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: 0.38 * opacity * depth.clamp(0.4, 1.3)),
+            color.withValues(alpha: 0.12 * opacity),
+            Colors.transparent,
+          ],
+          stops: const [0.35, 0.65, 1.0],
+        ).createShader(glowRect);
+      canvas.drawOval(glowRect, neonGlow);
+
       final shadowRect = Rect.fromLTWH(
         w * 0.08,
         h * 0.78,
@@ -73,7 +90,7 @@ class JellyBrickPainter extends CustomPainter {
       final shadow = Paint()
         ..shader = RadialGradient(
           colors: [
-            Color.fromRGBO(0, 0, 0, 0.28 * opacity * depth.clamp(0.0, 1.2)),
+            Color.fromRGBO(0, 0, 0, 0.32 * opacity * depth.clamp(0.0, 1.2)),
             Colors.transparent,
           ],
         ).createShader(shadowRect);

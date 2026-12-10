@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/board.dart';
 import '../engine/piece.dart';
 import '../game/game_controller.dart';
+import '../theme/neon_arcade.dart';
 import 'block_colors.dart';
 import 'jelly_brick.dart';
 import 'piece_view.dart';
@@ -349,9 +350,21 @@ class _BoardGrid extends StatelessWidget {
       height: side,
       padding: EdgeInsets.all(gap / 2),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.surface.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.boxLine, width: 2),
+        border: Border.all(color: NeonArcade.hotPink, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: NeonArcade.hotPink.withValues(alpha: 0.45),
+            blurRadius: 18,
+            spreadRadius: 0.5,
+          ),
+          BoxShadow(
+            color: NeonArcade.violet.withValues(alpha: 0.28),
+            blurRadius: 32,
+            spreadRadius: 1,
+          ),
+        ],
       ),
       child: Stack(
         clipBehavior: Clip.none,
@@ -367,7 +380,7 @@ class _BoardGrid extends StatelessWidget {
                   index: board.index(r, c),
                   value: board.at(r, c),
                   palette: palette,
-                  emptyColor: colors.surfaceHigh,
+                  emptyColor: colors.surfaceHigh.withValues(alpha: 0.55),
                   breath: breath,
                   clearing: clearingCells.contains(board.index(r, c)),
                   clearingColor: clearingColors[board.index(r, c)],
@@ -469,8 +482,18 @@ class _Cell extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: emptyColor.withValues(alpha: 0.55),
+        color: emptyColor,
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: NeonArcade.violet.withValues(alpha: 0.55),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: NeonArcade.hotPink.withValues(alpha: 0.12),
+            blurRadius: 4,
+          ),
+        ],
       ),
     );
   }
@@ -580,38 +603,70 @@ class _ClearingJelly extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 0–0.35 squash, 0.35–0.7 pop, 0.7–1 fade/splat away.
+    // Neon flash: white/magenta burst, then squash out.
     final t = progress.clamp(0.0, 1.0);
     double scaleX = 1;
     double scaleY = 1;
     double opacity = 1;
-    if (t < 0.35) {
-      final u = t / 0.35;
-      scaleX = 1 + 0.35 * Curves.easeOut.transform(u);
-      scaleY = 1 - 0.45 * Curves.easeOut.transform(u);
-    } else if (t < 0.7) {
-      final u = (t - 0.35) / 0.35;
-      scaleX = 1.35 - 0.55 * Curves.easeOutBack.transform(u);
-      scaleY = 0.55 + 0.7 * Curves.easeOutBack.transform(u);
-      opacity = 1 - 0.25 * u;
+    var flash = 0.0;
+    if (t < 0.28) {
+      final u = t / 0.28;
+      flash = Curves.easeOut.transform(u);
+      scaleX = 1 + 0.45 * flash;
+      scaleY = 1 + 0.45 * flash;
+    } else if (t < 0.65) {
+      final u = (t - 0.28) / 0.37;
+      flash = 1 - 0.4 * u;
+      scaleX = 1.45 - 0.55 * Curves.easeOutBack.transform(u);
+      scaleY = 1.45 - 0.7 * Curves.easeOut.transform(u);
+      opacity = 1 - 0.2 * u;
     } else {
-      final u = (t - 0.7) / 0.3;
-      scaleX = 0.8 + 0.6 * u;
-      scaleY = 1.25 - 0.9 * u;
+      final u = (t - 0.65) / 0.35;
+      flash = 0.4 * (1 - u);
+      scaleX = 0.9 + 0.5 * u;
+      scaleY = 0.75 - 0.55 * u;
       opacity = (1 - Curves.easeIn.transform(u)).clamp(0.0, 1.0);
     }
-    return Transform(
+    final neon = Color.lerp(
+      color,
+      NeonArcade.hotPink,
+      0.35 + 0.45 * flash,
+    )!;
+    final lit = Color.lerp(neon, Colors.white, 0.55 * flash)!;
+    return Stack(
       alignment: Alignment.center,
-      transform: Matrix4.diagonal3Values(
-        scaleX.clamp(0.05, 2.2),
-        scaleY.clamp(0.05, 2.2),
-        1,
-      ),
-      child: JellyBrick(
-        color: Color.lerp(color, Colors.white, t < 0.5 ? t * 0.5 : 0.35)!,
-        opacity: opacity,
-        depth: 1.2,
-      ),
+      children: [
+        if (flash > 0.05)
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: NeonArcade.hotPink.withValues(alpha: 0.7 * flash),
+                  blurRadius: 18 * flash,
+                  spreadRadius: 4 * flash,
+                ),
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: 0.45 * flash),
+                  blurRadius: 10 * flash,
+                ),
+              ],
+            ),
+          ),
+        Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(
+            scaleX.clamp(0.05, 2.4),
+            scaleY.clamp(0.05, 2.4),
+            1,
+          ),
+          child: JellyBrick(
+            color: lit,
+            opacity: opacity,
+            depth: 1.35,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -705,9 +760,22 @@ class _TraySlot extends StatelessWidget {
       height: cellSize * 5.2,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.surface.withValues(alpha: 0.82),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.gridLine),
+        border: Border.all(
+          color: NeonArcade.electricBlue.withValues(alpha: 0.75),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: NeonArcade.electricBlue.withValues(alpha: 0.28),
+            blurRadius: 12,
+          ),
+          BoxShadow(
+            color: NeonArcade.violet.withValues(alpha: 0.16),
+            blurRadius: 20,
+          ),
+        ],
       ),
       child: piece == null || hidden
           ? const SizedBox.shrink()

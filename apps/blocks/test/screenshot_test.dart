@@ -1,4 +1,5 @@
 import 'package:blocks/engine/piece.dart';
+import 'package:blocks/theme/neon_arcade.dart';
 import 'package:blocks/widgets/block_colors.dart';
 import 'package:blocks/widgets/block_mark.dart';
 import 'package:blocks/widgets/jelly_brick.dart';
@@ -32,10 +33,11 @@ void main() {
   });
 
   testWidgets('home mark and tray pieces look like jelly', (tester) async {
-    const colors = CalmColors.rain;
+    const colors = NeonArcade.colors;
     final palette = BlockPalette.ofTheme(colors);
     await tester.pumpWidget(
       MaterialApp(
+        theme: CalmTheme.build(colors),
         home: Scaffold(
           backgroundColor: colors.background,
           body: Center(

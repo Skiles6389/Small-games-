@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'branding.dart';
 import 'screens/home_screen.dart';
 import 'screens/tutorial.dart';
-
 /// Block Drop inside the shared app shell (theme, larger text, first-run
 /// tutorial, studio intro).
 class BlocksApp extends StatelessWidget {
