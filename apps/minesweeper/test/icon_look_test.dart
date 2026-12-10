@@ -10,16 +10,15 @@ void main() {
     return (data.getUint32(16), data.getUint32(20));
   }
 
-  test('the app icon is tropical water, not a tiny placeholder', () {
-    const path =
+  test('the app icon is the warship master, not a tiny placeholder', () {
+    const store = 'store/icon-1024.png';
+    const ios =
         'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png';
-    expect(pngSize(path), (1024, 1024));
-    final bytes = File(path).readAsBytesSync();
-    expect(bytes.length, greaterThan(20000));
-    // Sample a pixel in the water (lower third, centre). PNG is RGB.
-    // IHDR then optional chunks; find the IDAT by just checking the file
-    // is a real PNG with the icon dimensions — colour is checked by the
-    // generator staying in the repo. A navy 1x1 scaled up is tiny.
-    expect(bytes[0], 0x89);
+    expect(pngSize(store), (1024, 1024));
+    expect(pngSize(ios), (1024, 1024));
+    // The Flutter-rendered destroyer is a real picture, not a flat stub.
+    expect(File(store).lengthSync(), greaterThan(80000));
+    expect(File(ios).lengthSync(), greaterThan(80000));
+    expect(File(store).readAsBytesSync()[0], 0x89);
   });
 }
