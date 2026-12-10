@@ -31,13 +31,17 @@ void main() {
     );
   });
 
-  test('Info.plist has the same app id as ad_config.dart', () {
+  test('Info.plist / Store.xcconfig have the same app id as ad_config.dart', () {
+    expect(plistString('GADApplicationIdentifier'), r'$(ADMOB_APP_ID)');
+    final store = File('ios/Flutter/Store.xcconfig').readAsStringSync();
+    final match = RegExp(r'^ADMOB_APP_ID = (.+)$', multiLine: true)
+        .firstMatch(store);
     expect(
-      plistString('GADApplicationIdentifier'),
+      match?.group(1)?.trim(),
       blocksAdConfig.ios.appId,
       reason:
           'Paste the iOS app id into BOTH lib/ad_config.dart and '
-          'ios/Runner/Info.plist',
+          'ios/Flutter/Store.xcconfig (and lib/store_config.dart)',
     );
   });
 
@@ -95,7 +99,11 @@ void main() {
     expect(gradle, contains('namespace = "com.smallgames.blocks"'));
     expect(
       project,
-      contains('PRODUCT_BUNDLE_IDENTIFIER = com.smallgames.blocks;'),
+      contains('PRODUCT_BUNDLE_IDENTIFIER = com.cngproductions.blocks;'),
+    );
+    expect(
+      File('lib/store_config.dart').readAsStringSync(),
+      contains("iosBundleId = 'com.cngproductions.blocks'"),
     );
     for (final text in [gradle, project, manifest, plist]) {
       expect(text.toLowerCase(), isNot(contains('sudoku')));

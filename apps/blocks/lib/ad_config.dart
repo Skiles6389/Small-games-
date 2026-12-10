@@ -17,7 +17,8 @@ import 'package:game_core/game_core.dart';
 //
 //    Android: android/app/src/main/AndroidManifest.xml
 //             (com.google.android.gms.ads.APPLICATION_ID)
-//    iOS:     ios/Runner/Info.plist  (GADApplicationIdentifier)
+//    iOS:     ios/Flutter/Store.xcconfig  (ADMOB_APP_ID) — Info.plist reads
+//             $(ADMOB_APP_ID). Keep lib/store_config.dart in sync too.
 //
 //  A test (test/ad_config_test.dart) fails if those files and this one ever
 //  disagree, so a half-finished change can not slip through.

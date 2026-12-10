@@ -1,0 +1,345 @@
+# Builds the Block Drop iPhone app, signs it and uploads it to TestFlight.
+#
+# It only ever runs when someone starts it by hand:
+#   GitHub → Actions → "Block Drop to TestFlight" → Run workflow.
+#
+# Repository secrets (Settings → Secrets and variables → Actions):
+#
+#   ASC_KEY_ID              App Store Connect API key id (Admin role)
+#   ASC_ISSUER_ID           Issuer id for that key
+#   ASC_KEY_P8              Full text of AuthKey_XXXX.p8
+#   IOS_DIST_P12_BASE64     Base64 of an Apple Distribution .p12 (one-time)
+#   IOS_DIST_P12_PASSWORD   Password of that .p12
+#
+# Without all five it stops straight away, without an error, and says which
+# are missing. How to make the .p12 once:
+#   apps/blocks/tool/testflight/README.md
+#   (same secrets / .p12 as Sudoku; profile name BlockDropAppStore)
+#   (python3 create_distribution_cert.py — works on Linux)
+#
+# Signing is manual App Store distribution only (no registered devices
+# needed). Automatic signing at archive time asks for an iOS Development
+# profile, which Apple will not create when the team has zero devices.
+# Each run: import the .p12 into a temporary keychain, create or reuse an
+# App Store provisioning profile via the API, archive and export with
+# CODE_SIGN_STYLE=Manual on the Runner target only (Signing.xcconfig —
+# never as xcodebuild xcargs, so SwiftPM resource bundles are untouched).
+#
+# Bundle id com.cngproductions.blocks is created by the signing
+# helpers if missing. Create the App Store Connect *app record* yourself
+# before (or right after) the first upload (README).
+name: Block Drop to TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: >-
+          Build number. Leave empty to use this run's number. Each upload
+          of the same version needs a higher one than the last.
+        required: false
+        default: ""
+      upload:
+        description: >-
+          Upload to TestFlight. Untick to rehearse: build and sign, but
+          upload nothing.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One at a time: two uploads with the same build number would clash.
+concurrency:
+  group: blocks-testflight
+  cancel-in-progress: false
+
+env:
+  APP_DIR: apps/blocks
+
+jobs:
+  secrets:
+    name: Check the secrets
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        name: Are the App Store Connect and distribution-cert secrets set?
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$ASC_KEY_ID" ] || missing="$missing ASC_KEY_ID"
+          [ -n "$ASC_ISSUER_ID" ] || missing="$missing ASC_ISSUER_ID"
+          [ -n "$ASC_KEY_P8" ] || missing="$missing ASC_KEY_P8"
+          [ -n "$IOS_DIST_P12_BASE64" ] || missing="$missing IOS_DIST_P12_BASE64"
+          [ -n "$IOS_DIST_P12_PASSWORD" ] || missing="$missing IOS_DIST_P12_PASSWORD"
+          if [ -z "$missing" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "All five secrets are set."
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Nothing was built::Missing repository secret(s):$missing"
+          {
+            echo "### Nothing was built"
+            echo
+            echo "This workflow needs five repository secrets, and these are not set:"
+            echo
+            for name in $missing; do echo "- \`$name\`"; done
+            echo
+            echo "Add them under **Settings → Secrets and variables → Actions**."
+            echo "How to make the distribution \`.p12\` once: \`apps/sudoku/tool/testflight/README.md\` (shared with Sudoku)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  testflight:
+    name: Build, sign and upload
+    needs: secrets
+    if: needs.secrets.outputs.ready == 'true'
+    # Intel image: macos-latest (arm64) has been canceling on capacity.
+    # Pin Xcode 26.3 — macos-15 defaults to 16.4, which App Store Connect
+    # rejects (needs the iOS 26 SDK).
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.3 (App Store Connect needs the iOS 26 SDK)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+
+      - name: Read the app's id and version
+        id: app
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
+          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          build="${{ inputs.build_number }}"
+          [ -n "$build" ] || build="${{ github.run_number }}"
+          case "$build" in
+            ''|*[!0-9]*) echo "::error::The build number must be a whole number, not '$build'"; exit 1 ;;
+          esac
+          [ -n "$bundle_id" ] && [ -n "$version" ] || { echo "::error::Could not read the bundle id or version"; exit 1; }
+          echo "bundle_id=$bundle_id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Block Drop $version ($build), $bundle_id"
+          if grep -q "ca-app-pub-3940256099942544" lib/store_config.dart lib/ad_config.dart; then
+            echo "::warning title=Test ads::The AdMob ids are still Google's test ids. This build shows test ads and earns nothing. Put the real ids in before sending the app for review."
+          fi
+          if grep -q "contactEmail = '.*\.example'" lib/store_config.dart; then
+            echo "::warning title=Placeholder email::The contact address on the privacy and support pages is still the placeholder. Put a real one in before sending the app for review."
+          fi
+
+      - name: Put the API key where the tools can read it
+        id: key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          key="$RUNNER_TEMP/asc/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          if ! grep -q "BEGIN PRIVATE KEY" "$key"; then
+            printf '%s' "$ASC_KEY_P8" | tr -d ' \n\r' | base64 --decode > "$key" 2>/dev/null || true
+          fi
+          if ! openssl pkey -in "$key" -noout 2>/dev/null; then
+            echo "::error::ASC_KEY_P8 is not a private key. Paste the whole text of the .p8 file, from -----BEGIN PRIVATE KEY----- to -----END PRIVATE KEY-----."
+            exit 1
+          fi
+          echo "path=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Check the key with Apple and find the team
+        id: team
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          ASC_KEY_PATH: ${{ steps.key.outputs.path }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          found=$(python3 tool/testflight/asc_team_id.py "${{ steps.app.outputs.bundle_id }}" "Block Drop")
+          team="${APPLE_TEAM_ID:-$found}"
+          case "$team" in
+            [A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9][A-Z0-9]) ;;
+            *) echo "::error::'$team' does not look like an Apple Team ID (ten capital letters and digits)"; exit 1 ;;
+          esac
+          echo "id=$team" >> "$GITHUB_OUTPUT"
+          echo "Team $team"
+
+      - name: Import the distribution certificate and App Store profile
+        id: signing
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          ASC_KEY_PATH: ${{ steps.key.outputs.path }}
+          IOS_DIST_P12_BASE64: ${{ secrets.IOS_DIST_P12_BASE64 }}
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/asc"
+          p12="$RUNNER_TEMP/asc/dist.p12"
+          printf '%s' "$IOS_DIST_P12_BASE64" | tr -d ' \n\r' | base64 --decode > "$p12"
+          if ! openssl pkcs12 -in "$p12" -passin "pass:$IOS_DIST_P12_PASSWORD" -noout 2>/dev/null; then
+            echo "::error::IOS_DIST_P12_BASE64 / IOS_DIST_P12_PASSWORD do not form a readable .p12."
+            exit 1
+          fi
+
+          # Temporary keychain so the private key never lands in the login keychain.
+          KEYCHAIN="$RUNNER_TEMP/asc/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$p12" -k "$KEYCHAIN" -P "$IOS_DIST_P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
+            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed 's/"//g')
+
+          profiles_dir="$RUNNER_TEMP/asc/profiles"
+          mkdir -p "$profiles_dir"
+          eval "$(python3 tool/testflight/prepare_app_store_signing.py \
+            "${{ steps.app.outputs.bundle_id }}" \
+            "$p12" \
+            "$IOS_DIST_P12_PASSWORD" \
+            "$profiles_dir" \
+            "Block Drop")"
+          [ -n "$profile_name" ] && [ -f "$profile_path" ] || {
+            echo "::error::prepare_app_store_signing.py did not print a profile"
+            exit 1
+          }
+
+          # Where Xcode looks for installed provisioning profiles.
+          dest="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$dest"
+          cp "$profile_path" "$dest/"
+
+          echo "profile_name=$profile_name" >> "$GITHUB_OUTPUT"
+          echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
+          echo "Installed profile '$profile_name' (cert $certificate_id)"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.x
+          cache: true
+      - run: flutter pub get
+      - run: xcodebuild -version
+
+      - name: Write Flutter release configs (version and build number)
+        working-directory: ${{ env.APP_DIR }}
+        run: >
+          flutter build ios --config-only --release --no-codesign
+          --build-number "${{ steps.app.outputs.build }}"
+
+      - name: Point Runner at manual App Store signing
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          # Optional include from ios/Flutter/{Debug,Release}.xcconfig.
+          # Runner-only: do not pass these as xcodebuild arguments (SwiftPM).
+          cat > ios/Flutter/Signing.xcconfig <<EOF
+          // Written by the TestFlight workflow for this run. Do not edit.
+          DEVELOPMENT_TEAM=${{ steps.team.outputs.id }}
+          CODE_SIGN_STYLE=Manual
+          CODE_SIGN_IDENTITY=Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER=${{ steps.signing.outputs.profile_name }}
+          EOF
+          sed -i '' 's/^[[:space:]]*//' ios/Flutter/Signing.xcconfig
+          cat ios/Flutter/Signing.xcconfig
+
+      - name: Archive with Apple Distribution (manual)
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/ios/archive/Runner.xcarchive" \
+            archive
+
+      - name: Check what was built
+        working-directory: ${{ env.APP_DIR }}
+        run: >
+          tool/testflight/check_archive.sh
+          build/ios/archive/Runner.xcarchive
+          "${{ steps.app.outputs.bundle_id }}"
+          "${{ steps.app.outputs.version }}"
+          "${{ steps.app.outputs.build }}"
+
+      - name: Export, and upload to TestFlight (unless this is a rehearsal)
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          bundle_id="${{ steps.app.outputs.bundle_id }}"
+          profile_name="${{ steps.signing.outputs.profile_name }}"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>${{ inputs.upload && 'upload' || 'export' }}</string>
+            <key>teamID</key>
+            <string>${{ steps.team.outputs.id }}</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>signingCertificate</key>
+            <string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${bundle_id}</key>
+              <string>${profile_name}</string>
+            </dict>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>uploadSymbols</key>
+            <false/>
+          </dict>
+          </plist>
+          PLIST
+          sed -i '' 's/^[[:space:]]*//' "$RUNNER_TEMP/ExportOptions.plist"
+          plutil -lint "$RUNNER_TEMP/ExportOptions.plist"
+          # Auth key still helps the upload talk to App Store Connect.
+          xcodebuild -exportArchive \
+            -archivePath build/ios/archive/Runner.xcarchive \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "${{ steps.key.outputs.path }}" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Say what happened
+        run: |
+          {
+            if [ "${{ inputs.upload }}" = "true" ]; then
+              echo "### Uploaded to TestFlight"
+              echo
+              echo "Block Drop **${{ steps.app.outputs.version }} (${{ steps.app.outputs.build }})** was sent to App Store Connect."
+              echo
+              echo "Apple now processes it, which takes from a few minutes to half an hour. It then appears in App Store Connect → the app → **TestFlight**, and Apple sends an email."
+            else
+              echo "### Rehearsal finished"
+              echo
+              echo "Block Drop **${{ steps.app.outputs.version }} (${{ steps.app.outputs.build }})** was built and signed. Nothing was uploaded."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove signing material from the runner
+        if: always()
+        run: |
+          if [ -n "${{ steps.signing.outputs.keychain }}" ]; then
+            security delete-keychain "${{ steps.signing.outputs.keychain }}" 2>/dev/null || true
+          fi
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/export" \
+            "${{ env.APP_DIR }}/ios/Flutter/Signing.xcconfig" \
+            "$HOME/Library/MobileDevice/Provisioning Profiles"

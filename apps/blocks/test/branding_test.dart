@@ -25,7 +25,11 @@ void main() {
     final match = RegExp(
       r'<key>CFBundleDisplayName</key>\s*<string>([^<]*)</string>',
     ).firstMatch(read('ios/Runner/Info.plist'));
-    expect(match?.group(1), gameTitle);
+    expect(match?.group(1), r'$(APP_DISPLAY_NAME)');
+    expect(
+      read('ios/Flutter/Store.xcconfig'),
+      contains('APP_DISPLAY_NAME = $gameTitle'),
+    );
   });
 
   test('the web page and its loading screen use the name', () {

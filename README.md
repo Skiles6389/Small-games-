@@ -212,11 +212,12 @@ up in `build/app/outputs/flutter-apk/app-release.apk`.
 
 ### iPhone without a Mac (TestFlight)
 
-Sudoku and Minefield can be built in the cloud and installed through
-Apple's TestFlight app: see
-[Sudoku: getting it into the App Store](#sudoku-getting-it-into-the-app-store)
+Sudoku, Minefield, and Block Drop can be built in the cloud and installed
+through Apple's TestFlight app: see
+[Sudoku: getting it into the App Store](#sudoku-getting-it-into-the-app-store),
+[Minefield: getting it into TestFlight](#minefield-getting-it-into-testflight),
 and
-[Minefield: getting it into TestFlight](#minefield-getting-it-into-testflight).
+[Block Drop: getting it into TestFlight](#block-drop-getting-it-into-testflight).
 
 ### iPhone (needs a Mac)
 
@@ -1067,6 +1068,33 @@ Uses the **same five secrets** as Sudoku (`ASC_*`, `IOS_DIST_P12_*`). Do not min
    template).
 
 Android package id remains `com.smallgames.minesweeper` for now.
+
+## Block Drop: getting it into TestFlight
+
+Mirrors the Minefield pipeline. Shared Apple team secrets; separate bundle id
+and App Store Connect app. Bundle id and profile are already registered in ASC.
+
+### What is set up
+
+| What | Where |
+| --- | --- |
+| Bundle id `com.cngproductions.blocks`, display name `Block Drop`, version `1.0.0` | `apps/blocks/lib/store_config.dart`, `pubspec.yaml`, `ios/` |
+| Manual App Store signing for archives (`Signing.xcconfig` sets Manual on the TestFlight run) | Same pattern as Minefield |
+| Export compliance `ITSAppUsesNonExemptEncryption=false`, AdMob test app id, tracking / SKAdNetwork | `ios/Runner/Info.plist` + `ios/Flutter/Store.xcconfig` |
+| App icons (from existing web icon, no redesign) | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` (`tool/make_app_icons.py`) |
+| Studio launch logo (native + StudioIntro) | `tool/make_launch_logo.py`, LaunchScreen storyboard |
+| Workflow | `.github/workflows/blocks-testflight.yml` (`macos-15-intel`, Xcode 26.3) |
+| Profile name | `BlockDropAppStore` |
+
+Uses the **same five secrets** as Sudoku / Minefield (`ASC_*`, `IOS_DIST_P12_*`). Do not mint another distribution certificate. Team id `72T756RF3X` (or `vars.APPLE_TEAM_ID`).
+
+### What Chris still does
+
+1. Run **Actions → Block Drop to TestFlight → Run workflow** (upload on). Build numbers default to the GitHub run number.
+2. Wait for processing, then add yourself as an internal tester.
+3. Before App Review: real AdMob ids, contact email in `store_config.dart`, listing / privacy / screenshots.
+
+Android package id remains `com.smallgames.blocks` for now.
 
 ## Adding the next game
 
