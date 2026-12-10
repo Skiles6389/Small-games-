@@ -222,7 +222,6 @@ class _GameHomeScreenState extends State<GameHomeScreen> {
     );
 
     if (widget.scenicHome) {
-      final panel = (Widget child) => _FrostPanel(child: child);
       return CalmScaffold(
         body: Stack(
           fit: StackFit.expand,
@@ -240,9 +239,14 @@ class _GameHomeScreenState extends State<GameHomeScreen> {
                       const SizedBox(height: 12),
                       heading,
                       const Spacer(flex: 5),
-                      panel(StreakCounter(today: today, onTap: _openRewards)),
+                      _FrostPanel(
+                        child: StreakCounter(
+                          today: today,
+                          onTap: _openRewards,
+                        ),
+                      ),
                       const SizedBox(height: 12),
-                      panel(daily),
+                      _FrostPanel(child: daily),
                       const SizedBox(height: 16),
                       play,
                       const Spacer(),
