@@ -1,7 +1,7 @@
 name: minesweeper
 description: "Minefield: Naval Sweep. A calm, dark-mode minesweeper at sea. The second game in the Small Games family."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 resolution: workspace
 
 environment:

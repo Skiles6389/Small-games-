@@ -42,6 +42,9 @@ jobs:
       - name: TestFlight helper
         working-directory: apps/sudoku
         run: python3 tool/testflight/test_asc_team_id.py
+      - name: Check the Minefield App Store Connect helper
+        working-directory: apps/minesweeper
+        run: python3 tool/testflight/test_asc_team_id.py
 
   # The phone builds pull in Google's ads SDK, which the web build leaves
   # out. These two jobs make sure both apps still compile.
@@ -95,6 +98,14 @@ jobs:
           version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
           build=$(sed -n 's/^version: [0-9.]*+\([0-9]*\).*/\1/p' pubspec.yaml)
           tool/testflight/check_archive.sh build/ios/archive/Runner.xcarchive "$bundle_id" "$version" "$build"
-      - name: Build the Minefield iOS app (debug, unsigned)
+      # Minefield release archive, unsigned: same content checks as Sudoku.
+      - name: Build the Minefield iOS app (release archive, unsigned)
         working-directory: apps/minesweeper
-        run: flutter build ios --debug --no-codesign
+        run: flutter build ipa --release --no-codesign
+      - name: Check the Minefield archive
+        working-directory: apps/minesweeper
+        run: |
+          bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
+          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          build=$(sed -n 's/^version: [0-9.]*+\([0-9]*\).*/\1/p' pubspec.yaml)
+          tool/testflight/check_archive.sh build/ios/archive/Runner.xcarchive "$bundle_id" "$version" "$build"
