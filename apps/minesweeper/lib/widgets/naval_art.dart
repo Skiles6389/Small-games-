@@ -159,17 +159,16 @@ class NavalPalette {
 
   // ---- Water ---------------------------------------------------------------
 
-  // Caribbean turquoise. The theme still tints it, but the water stays
-  // sunny aqua rather than navy.
-  static const _oceanAbyss = Color(0xFF0A6A78);
-  static const _oceanDeep = Color(0xFF0E8A9A);
-  static const _oceanDeepLow = Color(0xFF0C7C8A);
-  static const _oceanMark = Color(0xFF6ED4D0);
-  static const _oceanShallow = Color(0xFF1FB8B4);
-  static const _oceanShallowLight = Color(0xFF5EDCD4);
+  // A little more turquoise than the old navy — same shapes, richer water.
+  static const _oceanAbyss = Color(0xFF0B5568);
+  static const _oceanDeep = Color(0xFF188098);
+  static const _oceanDeepLow = Color(0xFF157288);
+  static const _oceanMark = Color(0xFF62C0D0);
+  static const _oceanShallow = Color(0xFF24A8B8);
+  static const _oceanShallowLight = Color(0xFF62D4DC);
 
   /// How much of the sea's color is sea blue rather than the theme's.
-  static const _oceanShare = 0.74;
+  static const _oceanShare = 0.7;
 
   static Color _sea(Color fromTheme, Color ocean) =>
       Color.lerp(fromTheme, ocean, _oceanShare)!;
@@ -183,8 +182,8 @@ class NavalPalette {
 
   /// How strongly the water is lit around the ship, and how much it
   /// darkens towards the edges of the board.
-  static const seaLight = 0.22;
-  static const seaShade = 0.12;
+  static const seaLight = 0.2;
+  static const seaShade = 0.13;
 
   /// The gaps between tiles of deep water.
   final Color abyss;

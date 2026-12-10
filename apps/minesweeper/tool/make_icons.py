@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Writes every size of the Minefield app icon, and the studio launch logo.
 
-The 1024×1024 master icon is rendered by Flutter from the same warship
-painter as the home scene (`flutter test test/render_icon_test.dart`), then
-this script resizes it for iOS, Android and the web. The launch screen still
-shows the studio's CnG Productions logo on black (same as Sudoku /
-StudioIntro).
+The 1024×1024 master icon is a crop of the original HeroSea scene (same
+detail as the home picture, brighter palette), rendered by
+`flutter test test/render_icon_test.dart`. This script resizes it for iOS,
+Android and the web. The launch screen still shows the studio's CnG
+Productions logo on black (same as Sudoku / StudioIntro).
 
 Run from apps/minesweeper (needs Pillow):
 
