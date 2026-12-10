@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:game_core/game_core.dart';
@@ -25,5 +27,18 @@ Future<void> main() async {
     // Waters cleared: the ship sounds her horn instead of the chime.
     feedbackSounds: minefieldSounds,
   );
-  runApp(MinefieldApp(services: services));
+  // The studio's logo, decoded now so that the first frame can draw it:
+  // the phone's own launch screen shows the same logo in the same place.
+  ui.Image? logo;
+  try {
+    logo = await StudioLogo.load();
+  } on Object {
+    // (The opening screen reads it itself, a frame or two later.)
+  }
+  runApp(
+    MinefieldApp(
+      services: services,
+      introBuilder: (app) => StudioIntro(logo: logo, child: app),
+    ),
+  );
 }
