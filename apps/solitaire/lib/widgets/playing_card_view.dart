@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/card.dart';
 import '../theme/vintage_casino.dart';
+import 'suit_glyph.dart';
 
 /// Ivory face or ornate burgundy back.
 class PlayingCardView extends StatelessWidget {
@@ -99,14 +100,10 @@ class _Face extends StatelessWidget {
             ),
           ),
           Center(
-            child: Text(
-              card.suit.symbol,
-              style: TextStyle(
-                fontSize: suitSize,
-                color: color,
-                height: 1,
-                fontFamily: VintageCasino.displayFont,
-              ),
+            child: SuitGlyph(
+              suit: card.suit,
+              size: suitSize,
+              color: color,
             ),
           ),
         ],
@@ -137,14 +134,7 @@ class _Corner extends StatelessWidget {
             height: 1,
           ),
         ),
-        Text(
-          card.suit.symbol,
-          style: TextStyle(
-            fontSize: size * 0.85,
-            color: color,
-            height: 1,
-          ),
-        ),
+        SuitGlyph(suit: card.suit, size: size * 0.85, color: color),
       ],
     );
   }
@@ -218,17 +208,37 @@ class EmptyPileSlot extends StatelessWidget {
     super.key,
     required this.width,
     this.label,
+    this.suit,
     this.highlighted = false,
   });
 
   final double width;
   final String? label;
+  final Suit? suit;
   final bool highlighted;
 
   double get height => width * 1.4;
 
   @override
   Widget build(BuildContext context) {
+    Widget? child;
+    if (suit != null) {
+      child = SuitGlyph(
+        suit: suit!,
+        size: width * 0.42,
+        color: VintageCasino.gold.withValues(alpha: 0.55),
+      );
+    } else if (label != null) {
+      child = Text(
+        label!,
+        style: VintageCasino.display(
+          fontSize: width * 0.28,
+          color: VintageCasino.gold.withValues(alpha: 0.55),
+          letterSpacing: 0.5,
+        ),
+      );
+    }
+
     return Container(
       width: width,
       height: height,
@@ -243,16 +253,7 @@ class EmptyPileSlot extends StatelessWidget {
         ),
         color: Colors.black.withValues(alpha: 0.12),
       ),
-      child: label == null
-          ? null
-          : Text(
-              label!,
-              style: VintageCasino.display(
-                fontSize: width * 0.28,
-                color: VintageCasino.gold.withValues(alpha: 0.55),
-                letterSpacing: 0.5,
-              ),
-            ),
+      child: child,
     );
   }
 }
