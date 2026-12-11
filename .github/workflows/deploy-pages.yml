@@ -7,24 +7,28 @@
 #               (here: https://skiles6389.github.io/Small-games-/minesweeper/)
 #   Block Drop: https://<owner>.github.io/<repo>/blocks/
 #               (here: https://skiles6389.github.io/Small-games-/blocks/)
+#   2048:       https://<owner>.github.io/<repo>/2048/
+#               (here: https://skiles6389.github.io/Small-games-/2048/)
 #   Solitaire:  https://<owner>.github.io/<repo>/solitaire/
 #               (here: https://skiles6389.github.io/Small-games-/solitaire/)
 #
 # Sudoku stays at the address it has always had. Each further game gets a
 # folder of its own next to it.
 #
-# It also publishes the pages the App Store needs for Sudoku:
+# It also publishes the pages the App Store needs for Sudoku (and Gem Merge):
 #
 #   Privacy policy:  https://<owner>.github.io/<repo>/sudoku/privacy/
 #   Support:         https://<owner>.github.io/<repo>/sudoku/support/
+#   Gem Merge:       https://<owner>.github.io/<repo>/2048/privacy/
+#                    https://<owner>.github.io/<repo>/2048/support/
 #
 # And the same for Solitaire:
 #
 #   Privacy policy:  https://<owner>.github.io/<repo>/solitaire/privacy/
 #   Support:         https://<owner>.github.io/<repo>/solitaire/support/
 #
-# Those are plain pages kept in apps/sudoku/store/site/ (written by
-# apps/sudoku/tool/apply_store_config.dart). Their addresses are in the
+# Those are plain pages kept in apps/*/store/site/ (written by
+# apps/*/tool/apply_store_config.dart). Their addresses are in the
 # app and in App Store Connect, so they must not move.
 #
 # One-time setup by the repo owner: Settings -> Pages -> Build and deployment
@@ -80,6 +84,12 @@ jobs:
           flutter build web --release
           --base-href "/${{ github.event.repository.name }}/blocks/"
           --web-content-hash
+      - name: Build 2048 Gem Merge for the web
+        working-directory: apps/merge2048
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/2048/"
+          --web-content-hash
       - name: Build Solitaire for the web
         working-directory: apps/solitaire
         run: >
@@ -93,9 +103,14 @@ jobs:
           cp -r apps/sudoku/build/web/. site/
           cp -r apps/minesweeper/build/web site/minesweeper
           cp -r apps/blocks/build/web site/blocks
+          cp -r apps/merge2048/build/web site/2048
           cp -r apps/solitaire/build/web site/solitaire
           # Sudoku's privacy policy and support page, for the App Store.
           cp -r apps/sudoku/store/site site/sudoku
+          # Gem Merge privacy / support (alongside the web playtest).
+          mkdir -p site/2048
+          cp -r apps/merge2048/store/site/privacy site/2048/privacy
+          cp -r apps/merge2048/store/site/support site/2048/support
           # Solitaire privacy/support sit next to its playtest build.
           cp -r apps/solitaire/store/site/privacy site/solitaire/privacy
           cp -r apps/solitaire/store/site/support site/solitaire/support
@@ -103,14 +118,18 @@ jobs:
           test -f site/index.html
           test -f site/minesweeper/index.html
           test -f site/blocks/index.html
+          test -f site/2048/index.html
           test -f site/solitaire/index.html
           test -f site/sudoku/privacy/index.html
           test -f site/sudoku/support/index.html
+          test -f site/2048/privacy/index.html
+          test -f site/2048/support/index.html
           test -f site/solitaire/privacy/index.html
           test -f site/solitaire/support/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/">' site/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/minesweeper/">' site/minesweeper/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/blocks/">' site/blocks/index.html
+          grep -q '<base href="/${{ github.event.repository.name }}/2048/">' site/2048/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/solitaire/">' site/solitaire/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

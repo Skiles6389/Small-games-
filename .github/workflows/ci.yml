@@ -39,6 +39,12 @@ jobs:
           flutter analyze
           flutter test
           flutter build web --release
+      - name: 2048 Gem Merge app
+        working-directory: apps/merge2048
+        run: |
+          flutter analyze
+          flutter test
+          flutter build web --release
       - name: Solitaire app
         working-directory: apps/solitaire
         run: |
@@ -85,6 +91,9 @@ jobs:
         run: flutter build apk --debug
       - name: Build the Block Drop Android app (debug)
         working-directory: apps/blocks
+        run: flutter build apk --debug
+      - name: Build the 2048 Gem Merge Android app (debug)
+        working-directory: apps/merge2048
         run: flutter build apk --debug
       - name: Build the Solitaire Android app (debug)
         working-directory: apps/solitaire

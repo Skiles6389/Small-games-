@@ -1,7 +1,7 @@
 # Small Games
 
 A family of small, calm mobile puzzle games built with [Flutter](https://flutter.dev).
-There are three so far, built from the same shared building blocks:
+There are five so far, built from the same shared building blocks:
 
 - **Sudoku**
 - **Minefield: Naval Sweep** (a working title): minesweeper at sea. Your
@@ -9,10 +9,12 @@ There are three so far, built from the same shared building blocks:
   keep it safe.
 - **Block Drop** (a working title): an 8×8 block-placement puzzle. Fit
   colorful pieces, clear rows and columns, and chase a high score.
+- **2048: Gem Merge**: a jewelry-box take on 2048 with swipe merges and a
+  daily board.
 - **Solitaire: Classic Klondike**: vintage-casino Klondike with a Daily
   Deal, Draw 1 / Draw 3, unlimited undo, and a win cascade.
 
-Nonograms, 2048 and word puzzles can follow the same way.
+Nonograms and word puzzles can follow the same way.
 
 The games run offline. There are no accounts, no paid services and no
 secrets. On phones the games show ads from Google AdMob (for now only
@@ -34,6 +36,7 @@ listed under [Sudoku: getting it into the App Store](#sudoku-getting-it-into-the
 | Sudoku | **<https://skiles6389.github.io/Small-games-/>** |
 | Minefield: Naval Sweep | **<https://skiles6389.github.io/Small-games-/minesweeper/>** |
 | Block Drop | **<https://skiles6389.github.io/Small-games-/blocks/>** |
+| 2048: Gem Merge | **<https://skiles6389.github.io/Small-games-/2048/>** |
 | Solitaire: Classic Klondike | **<https://skiles6389.github.io/Small-games-/solitaire/>** |
 
 They work in any modern phone or desktop browser. Open one in your phone's
@@ -122,18 +125,35 @@ Small-games-/
     │   ├── tool/                   copies the game's name into the platform files
     │   └── web/  android/  ios/    platform folders made by Flutter
     ├── blocks/               ← Block Drop (working title)
+    │   ├── lib/
+    │   │   ├── branding.dart       the game's name (the one place to rename it)
+    │   │   ├── ad_config.dart      its ad ids (test ids for now)
+    │   │   ├── engine/             pieces, 8×8 board, line clears, scoring
+    │   │   ├── game/               tray, continue, high scores, saving
+    │   │   ├── screens/            game screen, tutorial, home/settings/stats wrappers
+    │   │   └── widgets/            board, tray, drag preview, home mark
+    ├── merge2048/            ← 2048: Gem Merge
+    │   ├── lib/
+    │   │   ├── branding.dart       the game's name (the one place to rename it)
+    │   │   ├── ad_config.dart      its ad ids (test ids for now)
+    │   │   ├── engine/             4×4 / 5×5 merge rules
+    │   │   ├── game/               swipes, undo, high scores, saving
+    │   │   ├── screens/            game screen, tutorial, home/settings/stats wrappers
+    │   │   └── widgets/            jewelry-box board, faceted gem tiles
+    │   ├── test/                   unit + widget tests
+    │   ├── tool/                   copies the game's name into the platform files
+    │   └── web/  android/  ios/    platform folders made by Flutter
     └── solitaire/            ← Solitaire: Classic Klondike
         ├── lib/
         │   ├── branding.dart       the game's name (the one place to rename it)
         │   ├── ad_config.dart      its ad ids (test ids for now)
-        │   ├── engine/             pieces, 8×8 board, line clears, scoring
-        │   ├── game/               tray, continue, high scores, saving
-        │   ├── screens/            game screen, tutorial, home/settings/stats wrappers
-        │   └── widgets/            board, tray, drag preview, home mark
+        │   ├── engine/             Klondike deal, moves, hints, daily seeds
+        │   ├── game/               undo, timer, high scores, saving
+        │   ├── screens/            table, tutorial, home/settings/stats wrappers
+        │   └── widgets/            cards, felt table, home mark
         ├── test/                   unit + widget tests
         ├── tool/                   copies the game's name into the platform files
         └── web/  android/  ios/    platform folders made by Flutter
-```
 
 Rule of thumb: if a future game could use it, it goes in `game_core`.
 If only one game needs it, it stays in that game's folder.

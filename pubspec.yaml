@@ -13,4 +13,5 @@ workspace:
   - apps/sudoku
   - apps/minesweeper
   - apps/blocks
+  - apps/merge2048
   - apps/solitaire
