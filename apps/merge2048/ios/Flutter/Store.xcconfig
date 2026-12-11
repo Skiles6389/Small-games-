@@ -1,0 +1,6 @@
+// Written by tool/apply_store_config.dart from lib/store_config.dart.
+// Do not edit by hand: change lib/store_config.dart and run the tool.
+//
+// Info.plist reads these: the name under the icon, and the AdMob app id.
+APP_DISPLAY_NAME = 2048: Gem Merge
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
