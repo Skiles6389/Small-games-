@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/card.dart';
 import '../theme/vintage_casino.dart';
+import 'suit_glyph.dart';
 
-/// Home-screen logo: cream ace of spades on burgundy with a gold rim.
+/// Home-screen logo: cream ace of spades on felt with a gold rim.
 class SolitaireMark extends StatelessWidget {
   const SolitaireMark({super.key, this.size = 96});
 
@@ -54,13 +56,10 @@ class SolitaireMark extends StatelessWidget {
                     height: 1,
                   ),
                 ),
-                Text(
-                  '♠',
-                  style: TextStyle(
-                    fontSize: size * 0.28,
-                    color: VintageCasino.suitBlack,
-                    height: 1,
-                  ),
+                SuitGlyph(
+                  suit: Suit.spades,
+                  size: size * 0.28,
+                  color: VintageCasino.suitBlack,
                 ),
               ],
             ),

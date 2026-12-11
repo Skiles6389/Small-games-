@@ -1,8 +1,10 @@
 import 'package:game_core/game_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/card.dart';
 import '../theme/vintage_casino.dart';
 import '../widgets/solitaire_mark.dart';
+import '../widgets/suit_glyph.dart';
 
 /// The "How to play" cards. Shown on first launch and from Settings.
 const List<TutorialPage> solitaireTutorialPages = [
@@ -45,7 +47,7 @@ class _RunPicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = CalmColors.of(context);
-    Widget chip(String text, Color color) => Container(
+    Widget chip(String rank, Suit suit, Color color) => Container(
       width: 36,
       height: 48,
       alignment: Alignment.center,
@@ -55,21 +57,29 @@ class _RunPicture extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: VintageCasino.gold.withValues(alpha: 0.5)),
       ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w700,
-          fontFamily: VintageCasino.displayFont,
-        ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            rank,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontFamily: VintageCasino.displayFont,
+              fontSize: 12,
+              height: 1,
+            ),
+          ),
+          SuitGlyph(suit: suit, size: 14, color: color),
+        ],
       ),
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        chip('K♠', VintageCasino.suitBlack),
-        chip('Q♥', VintageCasino.suitRed),
-        chip('J♣', VintageCasino.suitBlack),
+        chip('K', Suit.spades, VintageCasino.suitBlack),
+        chip('Q', Suit.hearts, VintageCasino.suitRed),
+        chip('J', Suit.clubs, VintageCasino.suitBlack),
         Icon(Icons.arrow_forward_rounded, color: colors.textMuted),
       ],
     );
@@ -107,12 +117,24 @@ class _DrawPicture extends StatelessWidget {
             borderRadius: BorderRadius.circular(6),
             border: Border.all(color: VintageCasino.ivoryEdge),
           ),
-          child: const Text(
-            'A♥',
-            style: TextStyle(
-              color: VintageCasino.suitRed,
-              fontWeight: FontWeight.w700,
-            ),
+          child: const Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'A',
+                style: TextStyle(
+                  color: VintageCasino.suitRed,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: VintageCasino.displayFont,
+                  height: 1,
+                ),
+              ),
+              SuitGlyph(
+                suit: Suit.hearts,
+                size: 16,
+                color: VintageCasino.suitRed,
+              ),
+            ],
           ),
         ),
       ],

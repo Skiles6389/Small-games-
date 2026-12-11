@@ -230,7 +230,7 @@ class _FoundationPile extends StatelessWidget {
             onTap: () => controller.tapCard(ref),
             child: EmptyPileSlot(
               width: cardWidth,
-              label: Suit.values[index].symbol,
+              suit: Suit.values[index],
               highlighted: glow,
             ),
           );
