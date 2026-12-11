@@ -45,6 +45,12 @@ jobs:
           flutter analyze
           flutter test
           flutter build web --release
+      - name: Solitaire app
+        working-directory: apps/solitaire
+        run: |
+          flutter analyze
+          flutter test
+          flutter build web --release
       # The daily board must come out the same in a browser as on a phone.
       - name: Minefield boards in a browser
         working-directory: apps/minesweeper
@@ -88,6 +94,9 @@ jobs:
         run: flutter build apk --debug
       - name: Build the 2048 Gem Merge Android app (debug)
         working-directory: apps/merge2048
+        run: flutter build apk --debug
+      - name: Build the Solitaire Android app (debug)
+        working-directory: apps/solitaire
         run: flutter build apk --debug
 
   ios:
@@ -136,6 +145,17 @@ jobs:
         run: flutter build ipa --release --no-codesign
       - name: Check the Block Drop archive
         working-directory: apps/blocks
+        run: |
+          bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
+          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          build=$(sed -n 's/^version: [0-9.]*+\([0-9]*\).*/\1/p' pubspec.yaml)
+          tool/testflight/check_archive.sh build/ios/archive/Runner.xcarchive "$bundle_id" "$version" "$build"
+      # Solitaire release archive, unsigned. No TestFlight workflow yet.
+      - name: Build the Solitaire iOS app (release archive, unsigned)
+        working-directory: apps/solitaire
+        run: flutter build ipa --release --no-codesign
+      - name: Check the Solitaire archive
+        working-directory: apps/solitaire
         run: |
           bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
           version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)

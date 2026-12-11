@@ -1,0 +1,4 @@
+// Store identity for Solitaire (mirrors lib/store_config.dart).
+// Info.plist reads these: the name under the icon, and the AdMob app id.
+APP_DISPLAY_NAME = Solitaire
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
