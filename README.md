@@ -32,6 +32,7 @@ listed under [Sudoku: getting it into the App Store](#sudoku-getting-it-into-the
 | Sudoku | **<https://skiles6389.github.io/Small-games-/>** |
 | Minefield: Naval Sweep | **<https://skiles6389.github.io/Small-games-/minesweeper/>** |
 | Block Drop | **<https://skiles6389.github.io/Small-games-/blocks/>** |
+| 2048: Gem Merge | **<https://skiles6389.github.io/Small-games-/2048/>** |
 
 They work in any modern phone or desktop browser. Open one in your phone's
 browser. To make it feel like an app, use *Share → Add to Home Screen*
@@ -118,14 +119,22 @@ Small-games-/
     │   ├── test/                   unit + widget tests
     │   ├── tool/                   copies the game's name into the platform files
     │   └── web/  android/  ios/    platform folders made by Flutter
-    └── blocks/               ← Block Drop (working title)
+    ├── blocks/               ← Block Drop (working title)
+    │   ├── lib/
+    │   │   ├── branding.dart       the game's name (the one place to rename it)
+    │   │   ├── ad_config.dart      its ad ids (test ids for now)
+    │   │   ├── engine/             pieces, 8×8 board, line clears, scoring
+    │   │   ├── game/               tray, continue, high scores, saving
+    │   │   ├── screens/            game screen, tutorial, home/settings/stats wrappers
+    │   │   └── widgets/            board, tray, drag preview, home mark
+    └── merge2048/            ← 2048: Gem Merge
         ├── lib/
         │   ├── branding.dart       the game's name (the one place to rename it)
         │   ├── ad_config.dart      its ad ids (test ids for now)
-        │   ├── engine/             pieces, 8×8 board, line clears, scoring
-        │   ├── game/               tray, continue, high scores, saving
+        │   ├── engine/             4×4 / 5×5 merge rules
+        │   ├── game/               swipes, undo, high scores, saving
         │   ├── screens/            game screen, tutorial, home/settings/stats wrappers
-        │   └── widgets/            board, tray, drag preview, home mark
+        │   └── widgets/            jewelry-box board, faceted gem tiles
         ├── test/                   unit + widget tests
         ├── tool/                   copies the game's name into the platform files
         └── web/  android/  ios/    platform folders made by Flutter
