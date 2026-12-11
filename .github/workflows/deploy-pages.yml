@@ -7,6 +7,8 @@
 #               (here: https://skiles6389.github.io/Small-games-/minesweeper/)
 #   Block Drop: https://<owner>.github.io/<repo>/blocks/
 #               (here: https://skiles6389.github.io/Small-games-/blocks/)
+#   Solitaire:  https://<owner>.github.io/<repo>/solitaire/
+#               (here: https://skiles6389.github.io/Small-games-/solitaire/)
 #
 # Sudoku stays at the address it has always had. Each further game gets a
 # folder of its own next to it.
@@ -15,6 +17,11 @@
 #
 #   Privacy policy:  https://<owner>.github.io/<repo>/sudoku/privacy/
 #   Support:         https://<owner>.github.io/<repo>/sudoku/support/
+#
+# And the same for Solitaire:
+#
+#   Privacy policy:  https://<owner>.github.io/<repo>/solitaire/privacy/
+#   Support:         https://<owner>.github.io/<repo>/solitaire/support/
 #
 # Those are plain pages kept in apps/sudoku/store/site/ (written by
 # apps/sudoku/tool/apply_store_config.dart). Their addresses are in the
@@ -73,6 +80,12 @@ jobs:
           flutter build web --release
           --base-href "/${{ github.event.repository.name }}/blocks/"
           --web-content-hash
+      - name: Build Solitaire for the web
+        working-directory: apps/solitaire
+        run: >
+          flutter build web --release
+          --base-href "/${{ github.event.repository.name }}/solitaire/"
+          --web-content-hash
       - name: Put the games together
         # Sudoku at the top, exactly as before; each further game in its folder.
         run: |
@@ -80,16 +93,25 @@ jobs:
           cp -r apps/sudoku/build/web/. site/
           cp -r apps/minesweeper/build/web site/minesweeper
           cp -r apps/blocks/build/web site/blocks
+          cp -r apps/solitaire/build/web site/solitaire
           # Sudoku's privacy policy and support page, for the App Store.
           cp -r apps/sudoku/store/site site/sudoku
+          # Solitaire privacy/support sit next to its playtest build.
+          cp -r apps/solitaire/store/site/privacy site/solitaire/privacy
+          cp -r apps/solitaire/store/site/support site/solitaire/support
+          cp apps/solitaire/store/site/cng-productions-logo.svg site/solitaire/cng-productions-logo.svg
           test -f site/index.html
           test -f site/minesweeper/index.html
           test -f site/blocks/index.html
+          test -f site/solitaire/index.html
           test -f site/sudoku/privacy/index.html
           test -f site/sudoku/support/index.html
+          test -f site/solitaire/privacy/index.html
+          test -f site/solitaire/support/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/">' site/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/minesweeper/">' site/minesweeper/index.html
           grep -q '<base href="/${{ github.event.repository.name }}/blocks/">' site/blocks/index.html
+          grep -q '<base href="/${{ github.event.repository.name }}/solitaire/">' site/solitaire/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

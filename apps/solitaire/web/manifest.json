@@ -1,0 +1,36 @@
+{
+    "name": "Solitaire: Classic Klondike",
+    "short_name": "Solitaire",
+    "start_url": ".",
+    "scope": ".",
+    "display": "standalone",
+    "background_color": "#0A2A20",
+    "theme_color": "#0A2A20",
+    "description": "Classic Klondike solitaire on a vintage casino felt. Draw 1 or 3, unlimited undo, a daily deal, and a cascade when you win.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

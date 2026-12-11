@@ -9,8 +9,10 @@ There are three so far, built from the same shared building blocks:
   keep it safe.
 - **Block Drop** (a working title): an 8×8 block-placement puzzle. Fit
   colorful pieces, clear rows and columns, and chase a high score.
+- **Solitaire: Classic Klondike**: vintage-casino Klondike with a Daily
+  Deal, Draw 1 / Draw 3, unlimited undo, and a win cascade.
 
-Nonograms, 2048, word puzzles and solitaire can follow the same way.
+Nonograms, 2048 and word puzzles can follow the same way.
 
 The games run offline. There are no accounts, no paid services and no
 secrets. On phones the games show ads from Google AdMob (for now only
@@ -32,6 +34,7 @@ listed under [Sudoku: getting it into the App Store](#sudoku-getting-it-into-the
 | Sudoku | **<https://skiles6389.github.io/Small-games-/>** |
 | Minefield: Naval Sweep | **<https://skiles6389.github.io/Small-games-/minesweeper/>** |
 | Block Drop | **<https://skiles6389.github.io/Small-games-/blocks/>** |
+| Solitaire: Classic Klondike | **<https://skiles6389.github.io/Small-games-/solitaire/>** |
 
 They work in any modern phone or desktop browser. Open one in your phone's
 browser. To make it feel like an app, use *Share → Add to Home Screen*
@@ -118,7 +121,8 @@ Small-games-/
     │   ├── test/                   unit + widget tests
     │   ├── tool/                   copies the game's name into the platform files
     │   └── web/  android/  ios/    platform folders made by Flutter
-    └── blocks/               ← Block Drop (working title)
+    ├── blocks/               ← Block Drop (working title)
+    └── solitaire/            ← Solitaire: Classic Klondike
         ├── lib/
         │   ├── branding.dart       the game's name (the one place to rename it)
         │   ├── ad_config.dart      its ad ids (test ids for now)
