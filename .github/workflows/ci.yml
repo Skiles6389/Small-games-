@@ -66,6 +66,9 @@ jobs:
       - name: Check the Block Drop App Store Connect helper
         working-directory: apps/blocks
         run: python3 tool/testflight/test_asc_team_id.py
+      - name: Check the 2048 Gem Merge App Store Connect helper
+        working-directory: apps/merge2048
+        run: python3 tool/testflight/test_asc_team_id.py
 
   # The phone builds pull in Google's ads SDK, which the web build leaves
   # out. These two jobs make sure both apps still compile.
@@ -145,6 +148,17 @@ jobs:
         run: flutter build ipa --release --no-codesign
       - name: Check the Block Drop archive
         working-directory: apps/blocks
+        run: |
+          bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
+          version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          build=$(sed -n 's/^version: [0-9.]*+\([0-9]*\).*/\1/p' pubspec.yaml)
+          tool/testflight/check_archive.sh build/ios/archive/Runner.xcarchive "$bundle_id" "$version" "$build"
+      # 2048 Gem Merge release archive, unsigned: same content checks as Block Drop.
+      - name: Build the 2048 Gem Merge iOS app (release archive, unsigned)
+        working-directory: apps/merge2048
+        run: flutter build ipa --release --no-codesign
+      - name: Check the 2048 Gem Merge archive
+        working-directory: apps/merge2048
         run: |
           bundle_id=$(sed -n "s/.*static const iosBundleId = '\(.*\)';/\1/p" lib/store_config.dart)
           version=$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)
